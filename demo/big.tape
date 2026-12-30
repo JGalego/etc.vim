@@ -12,6 +12,7 @@ Type "yt.I{ name: "
 Type '"'
 Ctrl+R
 Type '"'
+Sleep 150ms
 Type '", email: "'
 Escape
 Type 'A" },'

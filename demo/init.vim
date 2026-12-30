@@ -16,6 +16,8 @@ endfunc
 func! s:colours() abort
   call s:hi('Normal', '#c0caf5', '#1a1b26')
   call s:hi('LineNr', '#3b4261', 'NONE')
+  call s:hi('CursorLine', 'NONE', '#24283b')
+  call s:hi('CursorLineNr', '#737aa2', '#24283b')
   call s:hi('MsgArea', '#c0caf5', '#1a1b26')
   call s:hi('Comment', '#7a88cf', 'NONE')
   call s:hi('Statement', '#bb9af7', 'NONE')
