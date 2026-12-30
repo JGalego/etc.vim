@@ -26,6 +26,7 @@ func! etc#preview#choose(result, Retry) abort
   let s:choices = filter(copy(a:result.choices), '!empty(v:val.changes)')
   let s:at = 0
   let s:stored = ''
+  let s:dropped = {}
   let s:matches = []
   let s:buf = bufnr('%')
   let s:view = winsaveview()
@@ -35,12 +36,14 @@ func! etc#preview#choose(result, Retry) abort
   try
     call s:enter()
     call s:render()
+    call winrestview(s:view)
+    call s:show_change()
     return s:converse(a:Retry)
   catch /^Vim:Interrupt$/
     return {}
   finally
     call s:leave()
-    unlet s:lines
+    unlet! s:lines s:from s:marks s:kept
   endtry
 endfunc
 
@@ -72,6 +75,7 @@ func! s:enter() abort
   if exists('+signcolumn') && s:textoff() < off
     setlocal signcolumn=yes
   endif
+  setlocal cursorline
 endfunc
 
 func! s:leave() abort
@@ -101,40 +105,78 @@ endfunc
 
 " The text {{{1
 
-" Show the current choice, and note where it differs: s:marks is a dictionary
-" from line number to [group] or [group, old text, new text].
+" Show the current choice, and note what is where: s:from has the line of the
+" file that each line came from, s:marks the lines to colour, as [group] or
+" [group, old text, new text], and s:kept the changes that were not dropped.
 func! s:render() abort
   let choice = s:choices[s:at]
-  let out = []
-  let s:marks = {}
+  let view = winsaveview()
+  let here = exists('s:from') ? s:from[line('.') - 1] : 0
+  let [out, s:from, s:marks, s:kept] = [[], [], {}, []]
   let done = 0
   for [lnum, new] in choice.changes
     let out += lnum - 1 > done ? s:lines[done : lnum - 2] : []
-    for i in range(len(new))
-      let s:marks[len(out) + 1 + i] = ['EtcChange', i == 0 ? s:lines[lnum - 1] : '', new[i]]
-    endfor
-    let out += new
+    let s:from += range(done + 1, lnum - 1)
+    if has_key(s:dropped, lnum)
+      let out += [s:lines[lnum - 1]]
+      let s:from += [lnum]
+      let s:marks[len(out)] = ['EtcSkipped']
+    else
+      for i in range(len(new))
+        let s:marks[len(out) + 1 + i] = ['EtcChange', i == 0 ? s:lines[lnum - 1] : '', new[i]]
+      endfor
+      let out += new
+      let s:from += repeat([lnum], len(new))
+      call add(s:kept, [lnum, new])
+    endif
     let done = lnum
   endfor
   let out += s:lines[done :]
-  let view = winsaveview()
+  let s:from += range(done + 1, len(s:lines))
   silent keepjumps %delete _
   call setline(1, out)
 
   " these have moved down by as many lines as were added above them
   for [group, lnums] in [['EtcLearned', s:learned], ['EtcSkipped', choice.skipped]]
-    for l in etc#shift(lnums, choice.changes)
+    for l in etc#shift(lnums, s:kept)
       let s:marks[l] = [group]
     endfor
   endfor
 
-  call winrestview(view.topline == 1 && view.lnum == 1 ? s:view : view)
-  " no use in a preview that shows nothing
-  let first = min(map(filter(items(s:marks), 'v:val[1][0] ==# "EtcChange"'), 'str2nr(v:val[0])'))
-  if first < line('w0') || first > line('w$')
-    call cursor(first, 1)
+  call winrestview(view)
+  if here && s:from[line('.') - 1] != here
+    call cursor(index(s:from, here) + 1, 1)
+  endif
+endfunc
+
+" No use in a preview that shows nothing.
+func! s:show_change() abort
+  if empty(filter(range(line('w0'), line('w$')), 'get(s:marks, v:val, [""])[0] ==# "EtcChange"')) && !empty(s:kept)
+    call s:go(s:kept[0][0])
+  endif
+endfunc
+
+" Move to line {lnum} of the file.
+func! s:go(lnum) abort
+  let l = index(s:from, a:lnum) + 1
+  let away = l < line('w0') || l > line('w$')
+  call cursor(l, 1)
+  if away
     normal! zz
   endif
+endfunc
+
+" Move to the next of {lnums}, or with {by} -1 to the previous one.
+func! s:jump(lnums, by) abort
+  let here = s:from[line('.') - 1]
+  let there = filter(copy(a:lnums), a:by > 0 ? 'v:val > here' : 'v:val < here')
+  if !empty(there)
+    call s:go(there[a:by > 0 ? 0 : -1])
+  endif
+endfunc
+
+func! s:changed() abort
+  return map(copy(s:choices[s:at].changes), 'v:val[0]')
 endfunc
 
 func! s:difference(old, new) abort
@@ -181,7 +223,7 @@ func! s:converse(Retry) abort
     let c = getchar()
     let c = type(c) == type(0) ? nr2char(c) : c
     if c ==# "\<CR>" || c ==# 'y'
-      return s:choices[s:at]
+      return empty(s:kept) ? {} : extend({'changes': s:kept}, s:choices[s:at], 'keep')
     elseif c ==# "\<Esc>" || c ==# 'q' || c ==# "\<C-c>"
       return {}
     elseif c ==# "\<Tab>" || c ==# "\<C-n>"
@@ -198,9 +240,19 @@ func! s:converse(Retry) abort
         call etc#store(s:choices[s:at], r)
         let s:stored = r
       endif
-    elseif c ==# 'j' || c ==# "\<Down>" || c ==# "\<C-e>" || c ==# "\<ScrollWheelDown>"
+    elseif c ==# ']' || c ==# '['
+      if nr2char(getchar()) ==# 'c'
+        call s:jump(s:changed(), c ==# ']' ? 1 : -1)
+      endif
+    elseif c ==# '-'
+      call s:drop()
+    elseif c ==# 'j' || c ==# "\<Down>"
+      normal! j
+    elseif c ==# 'k' || c ==# "\<Up>"
+      normal! k
+    elseif c ==# "\<C-e>" || c ==# "\<ScrollWheelDown>"
       exe "normal! \<C-e>"
-    elseif c ==# 'k' || c ==# "\<Up>" || c ==# "\<C-y>" || c ==# "\<ScrollWheelUp>"
+    elseif c ==# "\<C-y>" || c ==# "\<ScrollWheelUp>"
       exe "normal! \<C-y>"
     elseif c ==# "\<C-d>" || c ==# "\<C-u>" || c ==# "\<C-f>" || c ==# "\<C-b>"
           \ || c ==# "\<PageDown>" || c ==# "\<PageUp>" || c ==# 'G'
@@ -214,6 +266,18 @@ endfunc
 func! s:turn(by) abort
   let s:at = (s:at + a:by + len(s:choices)) % len(s:choices)
   let s:stored = ''
+  call s:render()
+  call s:show_change()
+endfunc
+
+" Leave the change under the cursor out, or take it back in.
+func! s:drop() abort
+  let lnum = s:from[line('.') - 1]
+  if has_key(s:dropped, lnum)
+    call remove(s:dropped, lnum)
+  elseif index(s:changed(), lnum) >= 0
+    let s:dropped[lnum] = 1
+  endif
   call s:render()
 endfunc
 
@@ -257,6 +321,7 @@ func! s:explain() abort
   endfor
   let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
         \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
+  let text += ['', ']c [c  next, previous change', '-      leave this line alone, or not', 'e      edit the program', '"x     keep it as macro x']
   let width = min([&columns - 4, max(map(copy(text), 'strdisplaywidth(v:val)'))])
   let row = &lines - &cmdheight - 1
   if has('nvim')
@@ -298,8 +363,8 @@ func! s:prompt() abort
   let &l:statusline = ' etc.  ' . substitute(keys, '%', '%%', 'g')
   redraw
 
-  let [n, k] = [len(choice.changes), len(choice.skipped)]
-  let info = printf('%d line%s', n, n == 1 ? '' : 's') . (k ? printf(', %d skipped', k) : '')
+  let [n, d, k] = [len(s:kept), len(choice.changes) - len(s:kept), len(choice.skipped)]
+  let info = printf('%d line%s', n, n == 1 ? '' : 's') . (d ? printf(', %d dropped', d) : '') . (k ? printf(', %d skipped', k) : '')
   if len(s:choices) > 1
     let info .= printf('  [%d of %d]', s:at + 1, len(s:choices))
   endif
@@ -307,7 +372,7 @@ func! s:prompt() abort
     let info .= '  @' . s:stored
   endif
   let help = ''
-  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other'] : []) + ['  e edit', '  ? why']
+  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other'] : []) + ['  - drop', '  e edit', '  ? help']
     if strdisplaywidth(info . help . h) <= get(v:, 'echospace', &columns - 14)
       let help .= h
     endif

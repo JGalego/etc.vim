@@ -53,6 +53,8 @@ Now type `g.ip` ("do likewise, in this paragraph"). You see the file as it would
 | `<CR>` | do it |
 | `<Esc>` | leave everything alone |
 | `<Tab>` | you meant something else |
+| `]c` `[c` | next, previous change |
+| `-` | leave this line alone |
 | `e` | edit the program, and look again |
 | `?` | explain the program |
 | `"q` | keep it as macro q |

@@ -98,7 +98,7 @@ func! Test_window() abort
   call cursor(100, 3)
   normal! zt
   call Type("A;\<Esc>")
-  let state = 'string([winsaveview(), &l:number, &l:wrap, &l:foldcolumn, &l:foldenable, &laststatus, &l:bufhidden, &l:statusline, foldclosed(25), foldclosedend(25), winnr("$"), len(getmatches())])'
+  let state = 'string([winsaveview(), &l:number, &l:wrap, &l:foldcolumn, &l:foldenable, &l:cursorline, &laststatus, &l:bufhidden, &l:statusline, foldclosed(25), foldclosedend(25), winnr("$"), len(getmatches())])'
   let before = eval(state)
   call Type("g.10j?x\<Tab>\<S-Tab>\<Esc>")
   call Is('the window is as it was, folds and all', eval(state), before)
@@ -249,6 +249,29 @@ func! Test_unsupported() abort
         \ '-c', 'set compatible', '-c', 'runtime plugin/etc.vim',
         \ '-c', 'try | exe "Etc" | catch | let m = v:exception | endtry', '-c', 'verbose echo m maparg("g.", "n")', '-c', 'qa!'], 'shellescape(v:val)')))
   call Is('says what is missing', out =~# "etc: this needs 'nocompatible'" && out =~# ':Etc', 1)
+endfunc
+
+func! Test_drop() abort
+  call Fresh(['a', 'b', 'c', '', 'd', 'e'])
+  call Type("A;\<Esc>")
+  call Type("g.G]c]c-\<CR>")
+  call Is(']c and - leave a line alone', Lines(), ['a;', 'b;', 'c', '', 'd;', 'e;'])
+  call Type('u')
+  call Type("g.G]c-j-[c-\<CR>")
+  call Is('and - again does not', Lines(), ['a;', 'b;', 'c', '', 'd;', 'e;'])
+  call Type('u')
+  call Type("g.jG-gg]c-\<CR>")
+  call Is('all left alone is no change', Lines(), ['a;', 'b', 'c', '', 'd', 'e'])
+  call Fresh(['wash', 'rinse', 'repeat', 'dry'])
+  call Type("I1. \<Esc>")
+  call Type("g.Gjj-\<Tab>\<CR>")
+  call Is('it stays that way after <Tab>', Lines(), ['1. wash', '2. rinse', 'repeat', '4. dry'])
+  call Fresh(['a', 'b', 'c', 'd'])
+  call Type("A(\<CR>)\<Esc>")
+  call Type("g.G]c]cj-\<CR>")
+  call Is('- on any of the lines that one became', Lines(), ['a(', ')', 'b(', ')', 'c', 'd(', ')'])
+  %Etc!
+  call Is('and it can still be done later', Lines(), ['a(', ')', 'b(', ')', 'c(', ')', 'd(', ')'])
 endfunc
 
 func! Test_golf() abort
