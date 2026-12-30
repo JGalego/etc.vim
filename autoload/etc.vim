@@ -44,10 +44,20 @@ func! etc#command(first, last, range, bang, arg) abort
     return s:complain('that is not a register: ' . a:arg)
   endif
   let [first, last] = [a:first, a:last]
-  if a:range == 0
+  if a:range == 0 && !s:in_global()
     let [first, last] = [line("'{"), line("'}")]
   endif
   call s:infer(first, last, a:arg, !a:bang)
+endfunc
+
+" Are we called by :g?  Vim does not say, but it refuses to do this then.
+func! s:in_global() abort
+  try
+    silent keeppatterns 1,1g/\n\n/
+  catch /^Vim(\a\+):E147/
+    return 1
+  endtry
+  return 0
 endfunc
 
 " What it does {{{1
@@ -72,7 +82,7 @@ func! s:infer(first, last, register, preview) abort
   let skip = empty(done) ? r.learned : done.lines
   if empty(filter(copy(r.choices), '!empty(v:val.changes)'))
     if a:register ==# ''
-      return s:complain('nothing left to do there')
+      return s:in_global() ? '' : s:complain('nothing left to do there')
     endif
     let choice = r.choices[0]
   elseif a:preview

@@ -50,6 +50,9 @@ that you can keep in a register and use without this plugin.
 :[range]Etc[!] [x]      Like |g.| for the lines in [range], by default the
                         paragraph the cursor is in.  With ! there is no
                         preview.  With [x] the macro is stored in register x.
+                        With |:g| it does the lines that match: >
+                                :g/pattern/Etc!
+<
 
 ==============================================================================
 3. THE PREVIEW                                  *etc-preview*

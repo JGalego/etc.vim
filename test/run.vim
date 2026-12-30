@@ -229,6 +229,20 @@ func! Test_ask_twice() abort
   call Is('also when there are more lines than before', Lines(), ['a(', ')', 'b(', ')', 'c(', ')', 'd(', ')'])
 endfunc
 
+func! Test_global() abort
+  call Fresh(['x = a', '# note', 'y = b', 'z = c', '# note', '', 'v = d'])
+  call Type("A;\<Esc>")
+  let @/ = 'mine'
+  g/=/Etc!
+  call Is(':g/pat/Etc! does the lines that match', Lines(), ['x = a;', '# note', 'y = b;', 'z = c;', '# note', '', 'v = d;'])
+  v/=/Etc!
+  call Is('and :v the others', Lines(), ['x = a;', '# note;', 'y = b;', 'z = c;', '# note;', '', 'v = d;'])
+  call Fresh(['a', 'b', '-', 'c'])
+  call Type("A(\<CR>)\<Esc>")
+  g/\w/Etc!
+  call Is('also when that adds lines', Lines(), ['a(', ')', 'b(', ')', '-', 'c(', ')'])
+endfunc
+
 func! Test_golf() abort
   call Fresh(['say("hello", 1)'])
   call Type("f\"lxxxxxibye\<Esc>")
