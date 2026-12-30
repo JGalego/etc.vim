@@ -56,6 +56,7 @@ Now type `g.ip` ("do likewise, in this paragraph"). You see the file as it would
 | `-` | leave this line alone |
 | `c` | correct this line, and learn from it |
 | `e` | edit the program, and look again |
+| `<Space>` | play the program on this line, step by step |
 | `?` | explain the program |
 | `"q` | keep it as macro q |
 

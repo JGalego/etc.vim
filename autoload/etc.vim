@@ -314,7 +314,8 @@ func! s:child(job, dir) abort
         \ 'budget': get(g:, 'etc_timeout', 2000), 'burst': get(g:, 'etc_burst', 300)}, a:job)
   if !has_key(job, 'options') | let job.options = s:local_options() | endif
   call writefile(has_key(job, 'lines') ? remove(job, 'lines') : getline(1, '$'), job.text)
-  if job.task !=# 'apply' && !has_key(job, 'examples')
+  let search = job.task ==# 'infer' || job.task ==# 'golf'
+  if search && !has_key(job, 'examples')
     exe 'silent wundo! ' . fnameescape(job.undo)
     if !filereadable(job.undo)
       return {'error': 'make an edit first, then ask me for more of the same'}
@@ -329,7 +330,7 @@ func! s:child(job, dir) abort
         \ '-c', 'source ' . fnameescape(s:engine),
         \ '-c', printf('call etc#engine#main(%s, %s)', string(in), string(out)),
         \ '-c', 'qa!']
-  if job.task !=# 'apply'
+  if search
     redraw
     call s:say('looking, CTRL-C to stop')
   endif

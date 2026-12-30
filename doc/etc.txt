@@ -146,6 +146,11 @@ c                       correct the line under the cursor.  It counts as one
                         more example, and the ideas are worked out again.
                                                 *etc_e*
 e                       edit the program, then look again
+                                                *etc_<Space>* *etc_<BS>*
+<Space>                 play the program on the line under the cursor, one
+                        step at a time: <Space> is the next step, <BS> the one
+                        before, any other key ends it.  On a line that was
+                        skipped it shows which step fails.
                                                 *etc_?*
 ?                       explain it, step by step, and list these keys
                                                 *etc_quote*

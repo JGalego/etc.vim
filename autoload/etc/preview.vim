@@ -283,6 +283,8 @@ func! s:converse(Ask) abort
       call s:edit(a:Ask)
     elseif c ==# 'c'
       call s:correct(a:Ask)
+    elseif c ==# ' '
+      call s:play(a:Ask)
     elseif c ==# '?'
       call s:explain()
     elseif c ==# '"'
@@ -400,6 +402,55 @@ func! s:correct(Ask) abort
   call s:choose(s:teach(r.choices, taught), 0)
 endfunc
 
+" See the program at work on the line under the cursor, step by step.
+func! s:play(Ask) abort
+  let lnum = s:from[line('.') - 1]
+  let [first, n, before] = [index(s:from, lnum) + 1, count(s:from, lnum), s:lines[lnum - 1]]
+  for [B, A, _, l] in s:result.examples
+    " an example stands there as the user left it
+    if index(s:learned, l) >= 0 && lnum >= l && lnum <= l + count(A, "\n")
+      let [lnum, first, n, before] = [l, index(s:from, l) + 1, count(A, "\n") + 1, B]
+    endif
+  endfor
+  if before !~# '\S' | return | endif
+  let steps = s:choices[s:at].steps
+  let r = a:Ask({'task': 'trace', 'steps': steps, 'before': before, 'lnum': lnum})
+  if has_key(r, 'error') | return | endif
+  let states = [[1, before, 0, 0]] + r.states
+  let told = [['', 'as it was']] + etc#keys#explain(steps)
+  let i = 0
+  while i >= 0 && i < len(states)
+    let [ok, text, line, col] = states[i]
+    let lines = split(ok ? text : states[i - 1][1], "\n", 1)
+    call append(first + n - 1, lines)
+    exe printf('silent keepjumps %d,%ddelete _', first, first + n - 1)
+    let n = len(lines)
+    call s:unmark()
+    let old = split(states[max([0, i - 1])][1], "\n", 1)
+    for k in range(ok ? n : 0)
+      if get(old, k, '') !=# lines[k] || k >= len(old)
+        call add(s:matches, matchaddpos('EtcChange', [[first + k] + s:difference(get(old, k, ''), lines[k])], 20))
+      endif
+    endfor
+    if ok
+      call add(s:matches, matchaddpos('IncSearch', [[first + line, col + 1]], 30))
+    endif
+    call cursor(first + line, col + 1)
+    redraw
+    echo printf('%d of %d  ', i, len(steps))
+    echohl EtcKeys | echon substitute(told[i][0], '\s\+$', '', '') . (i ? '  ' : '')
+    echohl None    | echon told[i][1]
+    if !ok | echohl WarningMsg | echon '  fails here' | endif
+    echohl Comment | echon '  <Space> next  <BS> back'
+    echohl None
+    let c = getchar()
+    let c = type(c) == type(0) ? nr2char(c) : c
+    let i = c ==# ' ' ? i + 1 : c ==# "\<BS>" || c ==# "\<C-h>" ? max([0, i - 1]) : -1
+  endwhile
+  call s:render()
+  call s:go(lnum)
+endfunc
+
 func! s:refused(r) abort
   if !has_key(a:r, 'error') && !(empty(s:taught) && empty(a:r.choices[0].changes))
     return 0
@@ -447,7 +498,7 @@ func! s:explain() abort
     let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
           \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
   endif
-  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', 's      settle which idea is right', 'x      not this idea, now or later', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', '"x     keep it as macro x']
+  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', 's      settle which idea is right', 'x      not this idea, now or later', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', 'Space  play it on this line, step by step', '"x     keep it as macro x']
   call s:popup(text, 'any key to go back')
 endfunc
 

@@ -1808,15 +1808,31 @@ func! etc#engine#apply(keys, targets) abort
   return {'changes': changes, 'skipped': skipped}
 endfunc
 
+" Run {steps} on {text}, one more each time.  Returns for every step what the
+" text is then and where the cursor is: [ok, text, line, col].  A step that
+" fails is the last one.
+func! etc#engine#trace(steps, text, lnum) abort
+  call s:reset({})
+  let [out, keys] = [[], '']
+  for step in a:steps
+    let keys .= step[1]
+    let [ok, text] = s:run(keys, a:text, 0, a:lnum)
+    call add(out, [ok, text, line('.') - 2, col('.') - 1])
+    if !ok | break | endif
+  endfor
+  return out
+endfunc
+
 " The child {{{1
 
 " Read a job from file {in}, write what came of it to file {out}.  Both JSON.
 "
-"   task    'infer', 'golf' or 'apply'
+"   task    'infer', 'golf', 'apply' or 'trace'
 "   text    file with the buffer, undo: file with its undo history
 "   first, last, skip   lines to work on, lines in there to leave alone
 "   only       if it is there, work on no other lines than these
 "   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...]
+"   steps, before, lnum   for 'trace': what to run, and on what
 "   examples, hints   for 'infer': what to learn from, instead of the undo file
 "   declined   programs not to come up with again, see etc#engine#declined()
 "   options that matter to motions, budget in ms, burst in seconds
@@ -1841,7 +1857,7 @@ func! s:work(job) abort
   let seen = []
   if has_key(a:job, 'examples')
     let seen = [[a:job.examples, a:job.hints]]
-  elseif a:job.task !=# 'apply'
+  elseif a:job.task ==# 'infer' || a:job.task ==# 'golf'
     exe 'silent rundo ' . fnameescape(a:job.undo)
     let seen = s:witness(now, a:job.burst)
     if type(seen) == type('')
@@ -1857,7 +1873,9 @@ func! s:work(job) abort
   let opts = {'budget': a:job.budget, 'golf': a:job.task ==# 'golf', 'declined': get(a:job, 'declined', {})}
   call s:reset(opts)
 
-  if a:job.task ==# 'golf'
+  if a:job.task ==# 'trace'
+    return {'states': etc#engine#trace(a:job.steps, a:job.before, a:job.lnum)}
+  elseif a:job.task ==# 'golf'
     let [B, A, _, lnum] = seen[0][0][0]
     let col = max([0, match(B, '\S')])
     let r = etc#engine#solve([[B, A, col, lnum]], [], [], opts)

@@ -441,6 +441,23 @@ func! Test_decline() abort
   call Is('then it starts all over', Lines(), ['1. wash', '1. rinse', '1. repeat', '1. dry'])
 endfunc
 
+func! Test_play() abort
+  call Fresh(['f(a, b)', 'g x', 'h(c, d)'])
+  call Type("f(lcwctx\<Esc>")
+  let out = execute('call Type("g.Gjj   \<BS>  \<CR>")', '')
+  call Is('<Space> plays the steps', [out =~# '0 of 2  as it was', out =~# '1 of 2 .* go to', out =~# '2 of 2 .* with "ctx"'], [1, 1, 1])
+  call Is('and <CR> still does it all', Lines(), ['f(ctx, b)', 'g x', 'h(ctx, d)'])
+  call Type('u')
+  let out = execute('call Type("ggg.Gj    \<Esc>")', '')
+  call Is('it shows what fails on a line that is skipped', [out =~# '1 of 2 .*fails here', out =~# '2 of 2', Lines()[1]], [1, 0, 'g x'])
+  let out = execute('call Type("g.Ggg q\<Esc>")', '')
+  call Is('it plays on the example too', out =~# '0 of 2', 1)
+  call Fresh(['a', 'b'])
+  call Type("A(\<CR>)\<Esc>")
+  let out = execute('call Type("g.G  q\<CR>")', '')
+  call Is('and when a line becomes several', [out =~# '1 of 1', Lines()], [1, ['a(', ')', 'b(', ')']])
+endfunc
+
 func! Test_correct() abort
   call Fresh(['wash', 'rinse', 'repeat', 'dry'])
   call Type("I1. \<Esc>")
