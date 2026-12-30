@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430">
+  <title>etc. You do the first one, Vim does the rest.</title>
+  <style>
+    .row { animation: row .45s cubic-bezier(.2, 1.5, .4, 1) backwards }
+    .you { animation: row 1.1s steps(4) .7s backwards }
+    .cur { animation: cur 2.1s steps(1), row 1.1s steps(4) .7s backwards }
+    .key { animation: key .25s cubic-bezier(.2, 1.8, .4, 1) 2.1s backwards; transform-box: fill-box; transform-origin: center }
+    .c1  { animation: type 1.2s steps(21) .7s backwards }
+    .c2  { animation: type .45s steps(18) 2.45s backwards }
+    .c1, .c2 { transform-box: fill-box; transform-origin: right }
+    .glow { animation: glow 1.2s ease-out 2.9s backwards }
+    .dot { animation: dot 1.2s steps(1) 4s infinite }
+    text { font: 30px ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace }
+    @keyframes row { from { fill: #3b4261; transform: translateX(var(--x)) } }
+    @keyframes cur { from { opacity: 1 } }
+    @keyframes key { from { opacity: 0; transform: scale(.4) } }
+    @keyframes type { from { opacity: 1; transform: scaleX(1) } to { opacity: 1; transform: scaleX(0) } }
+    @keyframes glow { from { opacity: 0 } }
+    @keyframes dot { 50% { opacity: 0 } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+  </style>
+  <defs>
+    <filter id="blur" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="26"/></filter>
+    <linearGradient id="rainbow"><stop offset="0.00" stop-color="#ff757f"/><stop offset="0.17" stop-color="#ff966c"/><stop offset="0.33" stop-color="#ffc777"/><stop offset="0.50" stop-color="#c3e88d"/><stop offset="0.67" stop-color="#4fd6be"/><stop offset="0.83" stop-color="#65bcff"/><stop offset="1.00" stop-color="#c099ff"/></linearGradient>
+  </defs>
+  <rect width="1200" height="430" rx="14" fill="#1a1b26"/>
+  <g class="glow" opacity=".45" filter="url(#blur)">
+    <path fill="#ff757f" d="M502 70h56v28h-56z"/>
+    <path fill="#ff966c" d="M502 98h56v28h-56z"/>
+    <path fill="#ffc777" d="M306 126h112v28h-112zM474 126h168v28h-168zM698 126h140v28h-140z"/>
+    <path fill="#c3e88d" d="M278 154h56v28h-56zM390 154h56v28h-56zM502 154h56v28h-56zM670 154h56v28h-56z"/>
+    <path fill="#4fd6be" d="M278 182h168v28h-168zM502 182h56v28h-56zM670 182h56v28h-56z"/>
+    <path fill="#65bcff" d="M278 210h56v28h-56zM502 210h56v28h-56zM670 210h56v28h-56zM866 210h56v28h-56z"/>
+    <path fill="#c099ff" d="M306 238h140v28h-140zM530 238h84v28h-84zM698 238h140v28h-140zM866 238h56v28h-56z"/>
+  </g>
+  <g shape-rendering="crispEdges">
+    <path class="row" style="--x: 196px; animation-delay: 2.40s" fill="#ff757f" d="M502 70h56v28h-56z"/>
+    <path class="row" style="--x: -168px; animation-delay: 2.47s" fill="#ff966c" d="M502 98h56v28h-56z"/>
+    <path class="you" style="--x: 112px" fill="#ffc777" d="M306 126h112v28h-112zM474 126h168v28h-168zM698 126h140v28h-140z"/>
+    <path class="row" style="--x: -84px; animation-delay: 2.54s" fill="#c3e88d" d="M278 154h56v28h-56zM390 154h56v28h-56zM502 154h56v28h-56zM670 154h56v28h-56z"/>
+    <path class="row" style="--x: 168px; animation-delay: 2.61s" fill="#4fd6be" d="M278 182h168v28h-168zM502 182h56v28h-56zM670 182h56v28h-56z"/>
+    <path class="row" style="--x: -196px; animation-delay: 2.68s" fill="#65bcff" d="M278 210h56v28h-56zM502 210h56v28h-56zM670 210h56v28h-56z"/>
+    <path class="row" style="--x: 84px; animation-delay: 2.75s" fill="#c099ff" d="M306 238h140v28h-140zM530 238h84v28h-84zM698 238h140v28h-140z"/>
+    <g class="dot">
+      <path class="row" style="--x: -196px; animation-delay: 2.68s" fill="#65bcff" d="M866 210h56v28h-56z"/>
+      <path class="row" style="--x: 84px; animation-delay: 2.75s" fill="#c099ff" d="M866 238h56v28h-56z"/>
+    </g>
+    <rect class="cur" style="--x: 112px" opacity="0" x="306" y="126" width="14" height="28" fill="#fff"/>
+  </g>
+  <text x="195" y="352" textLength="378" fill="#c0caf5">You do the first one,</text>
+  <rect class="c1" opacity="0" x="192" y="322" width="384" height="42" fill="#1a1b26"/>
+  <g class="key"><rect x="597" y="321" width="60" height="43" rx="7" fill="#ffc777"/><text x="609" y="352" textLength="36" fill="#1a1b26" font-weight="bold">g.</text></g>
+  <text x="681" y="352" textLength="324" fill="url(#rainbow)">Vim does the rest.</text>
+  <rect class="c2" opacity="0" x="678" y="322" width="330" height="42" fill="#1a1b26"/>
+</svg>
