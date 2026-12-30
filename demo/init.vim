@@ -31,7 +31,6 @@ func! s:colours() abort
   call s:hi('Error', '#c0caf5', 'NONE')
   call s:hi('MoreMsg', '#565f89', 'NONE')
   call s:hi('Question', '#565f89', 'NONE')
-  call s:hi('basicLineNumber', '#ffc777', 'NONE')
   call s:hi('StatusLine', '#7aa2f7', '#24283b', 'bold')
   call s:hi('TabLineFill', '#c0caf5', '#24283b')
   call s:hi('Caption', '#ffc777', '#24283b', 'bold')
@@ -69,21 +68,6 @@ func! s:scenes.block() abort
         \ 'lines': ['class Customer {'] + map(copy(s:names), '"  " . v:val') + ['}'],
         \ 'want':  ['class Customer {'] + want + ['}'],
         \ 'say': ['Type it out by hand, once', 'One line in, four lines out, three spellings', 'From a single example']}
-endfunc
-
-func! s:scenes.basic() abort
-  let lines = ['PRINT "WHICH EDITOR DO YOU USE"', 'INPUT E$', 'IF E$ = "VIM" THEN GOTO 120', 'IF E$ = "VI" THEN GOTO 120',
-        \ 'IF E$ = "EMACS" THEN GOTO 90', 'PRINT "NEVER HEARD OF IT"', 'PRINT "TRY AGAIN"', 'GOTO 10',
-        \ 'PRINT "A FINE OPERATING SYSTEM"', 'PRINT "BUT WHICH EDITOR"', 'GOTO 20', 'PRINT "WELCOME HOME"', 'END']
-  return {'syntax': 'basic', 'cursor': 1, 'nonumber': 1,
-        \ 'lines': lines, 'want': map(copy(lines), '(v:key + 1) * 10 . " " . v:val'),
-        \ 'say': ['Two examples say more than one', 'It counts', 'It counts']}
-endfunc
-
-func! s:scenes.golf() abort
-  return {'syntax': 'javascript', 'cursor': 1, 'nonumber': 1,
-        \ 'lines': ['toast("something went wrong", 3)'], 'want': ['toast("oops", 3)'],
-        \ 'say': ['The long way round', '', '29 keys. What is par?']}
 endfunc
 
 " Yale Bright Star Catalogue, 5th edition, Hoffleit and Warren 1991: name,

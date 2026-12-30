@@ -7,26 +7,26 @@ Enter
 Sleep 1200ms
 Show
 
-Sleep 700ms
-Type@35ms "cc// First Name"
+Sleep 400ms
+Type@25ms "cc// First Name"
 Enter
-Type@35ms "get firstName() {"
+Type@25ms "get firstName() {"
 Enter
-Type@35ms "  return this.row.first_name"
+Type@25ms "  return this.row.first_name"
 Enter
 Ctrl+D
 Type "}"
 Escape
-Sleep 500ms
+Sleep 300ms
 Type "j"
 Sleep 150ms
 Type "g."
 Sleep 200ms
 Type "3j"
 Wait+Screen /do it/
-Sleep 2600ms
+Sleep 2000ms
 Enter
-Sleep 900ms
+Sleep 600ms
 
 Hide
 Type ":Scene end"

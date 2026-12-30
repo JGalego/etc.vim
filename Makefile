@@ -28,7 +28,7 @@ bench-%:
 	rm -f $(OUT).$*
 
 # One recording per scene, as frames: vhs would hold a whole film in memory.
-SCENES = init block basic golf stars sky
+SCENES = init block stars sky
 FPS    = 20
 LAYER  = -framerate $(FPS) -i build/$*/frame
 

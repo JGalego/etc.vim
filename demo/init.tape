@@ -7,21 +7,21 @@ Enter
 Sleep 1200ms
 Show
 
-Sleep 900ms
+Sleep 600ms
 Type "yiwIself."
 Escape
 Type "A = "
 Ctrl+R
 Type '"'
 Escape
-Sleep 500ms
+Sleep 300ms
 Type "g."
 Sleep 250ms
 Type "G"
 Wait+Screen /do it/
-Sleep 1800ms
+Sleep 1400ms
 Enter
-Sleep 900ms
+Sleep 600ms
 
 Hide
 Type ":Scene end"
