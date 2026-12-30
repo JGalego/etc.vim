@@ -201,6 +201,21 @@ func! Test_docs() abort
   call Is('the help fits in 78 columns', filter(copy(doc), 'strdisplaywidth(v:val) > 78'), [])
 endfunc
 
+func! Test_help_examples() abort
+  let [doc, n] = [readfile(s:root . '/doc/etc.txt'), 0]
+  for i in range(len(doc))
+    let [_, name, keys; rest] = matchlist(doc[i], '^\(.*\): `\(.*\)` >$') + ['', '', '']
+    if keys ==# '' | continue | endif
+    let block = doc[i + 1 : match(doc, '^<', i) - 1]
+    call Fresh(filter(map(copy(block), 'matchstr(v:val[:31], "\\S.*\\S")'), 'v:val !=# ""'))
+    call Type(substitute(substitute(keys, '<C-\(.\)>', '\=nr2char(char2nr(submatch(1)) - 64)', 'g'), '<\(Esc\|CR\)>', '\={"Esc": "\<Esc>", "CR": "\<CR>"}[submatch(1)]', 'g'))
+    call Type("g.G\<CR>")
+    call Is('help: ' . name, Lines(), map(block, 'v:val[32:]'))
+    let n += 1
+  endfor
+  call Is('the help has examples', n > 5, 1)
+endfunc
+
 func! s:all(text, pattern) abort
   let out = []
   call substitute(a:text, a:pattern, '\=add(out, submatch(0))', 'g')

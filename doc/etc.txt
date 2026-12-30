@@ -6,11 +6,12 @@ License: same terms as Vim itself, see |license|
                                                 *etc* *etc.vim*
 1. Introduction         |etc-intro|
 2. Usage                |etc-usage|
-3. The preview          |etc-preview|
-4. Fewer keys           |etc-golf|
-5. What it can learn    |etc-learn|
-6. Settings             |etc-settings|
-7. How it works         |etc-how|
+3. Examples             |etc-examples|
+4. The preview          |etc-preview|
+5. Fewer keys           |etc-golf|
+6. What it can learn    |etc-learn|
+7. Settings             |etc-settings|
+8. How it works         |etc-how|
 
 ==============================================================================
 1. INTRODUCTION                                 *etc-intro*
@@ -55,7 +56,45 @@ that you can keep in a register and use without this plugin.
 <
 
 ==============================================================================
-3. THE PREVIEW                                  *etc-preview*
+3. EXAMPLES                                     *etc-examples*
+
+On the left is the text, on the right what becomes of it.  Put the cursor on
+the first line, type the keys, then `g.G` and <CR>.
+
+Say it twice: `yiwIself.<Esc>A = <C-R>"<Esc>` >
+        name                    self.name = name
+        age                     self.age = age
+        zip_code                self.zip_code = zip_code
+<
+Quote a value: `WWC"<C-R>""<Esc>` >
+        host = localhost        host = "localhost"
+        port = 80               port = "80"
+        user = me               user = "me"
+<
+Another naming style: `cwzipCode: row.<C-R>",<Esc>` >
+        zip_code                zipCode: row.zip_code,
+        first_name              firstName: row.first_name,
+        shipping_address        shippingAddress: row.shipping_address,
+<
+One line becomes several: `Idef <Esc>A(self):<CR>    return 0<Esc>` >
+        width                   def width(self):
+        height                      return 0
+                                def height(self):
+                                    return 0
+<
+Add to a number: `f:w5<C-A>` >
+        top: 10px               top: 15px
+        left: 3px               left: 8px
+        right: 120px            right: 125px
+<
+Count, from two examples: `I1. <Esc>jI2. <Esc>` >
+        wash                    1. wash
+        rinse                   2. rinse
+        repeat                  3. repeat
+        dry                     4. dry
+<
+==============================================================================
+4. THE PREVIEW                                  *etc-preview*
 
 The window shows the file as it would be.  Your buffer has not been changed,
 and if you say no there will be nothing in its undo history either.
@@ -88,7 +127,7 @@ Colours: *hl-EtcChange* what is new, *hl-EtcLearned* the lines it learned
 from, *hl-EtcSkipped* the lines it does not fit, *hl-EtcKeys* the program.
 
 ==============================================================================
-4. FEWER KEYS                                   *etc-golf* *:Etc?*
+5. FEWER KEYS                                   *etc-golf* *:Etc?*
 
 :Etc?                   Show the shortest way it can find to make the edit you
                         just made, starting from the first non-blank of the
@@ -96,7 +135,7 @@ from, *hl-EtcSkipped* the lines it does not fit, *hl-EtcKeys* the program.
                         the shortest there is.
 
 ==============================================================================
-5. WHAT IT CAN LEARN                            *etc-learn*
+6. WHAT IT CAN LEARN                            *etc-learn*
 
 An example is a line that you changed, or that became several lines.  It does
 not matter how: in one go or in ten, with a macro or with the arrow keys.
@@ -118,7 +157,7 @@ With 'indentexpr' or 'cindent' a stored macro that adds lines may be indented
 twice.  What |g.| does itself is not affected.
 
 ==============================================================================
-6. SETTINGS                                     *etc-settings*
+7. SETTINGS                                     *etc-settings*
 
 *g:etc_no_mappings*       When 1, do not map |g.| and |g..|.  They are also
                         left alone when they, or the <Plug> mappings, are
@@ -129,7 +168,7 @@ twice.  What |g.| does itself is not affected.
 *g:etc_progpath*          The Vim to search with.  Default |v:progpath|.
 
 ==============================================================================
-7. HOW IT WORKS                                 *etc-how*
+8. HOW IT WORKS                                 *etc-how*
 
 |g.| writes the buffer and its undo history (|:wundo|) to a temporary
 directory that only you can read, and starts a second Vim, without your vimrc
