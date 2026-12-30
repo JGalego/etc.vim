@@ -1579,7 +1579,9 @@ func! etc#engine#solve(examples, targets, hints, opts) abort
       call add(cands, {'keys': keys, 'steps': steps, 'cost': cost})
     endif
   endfor
-  let stats = {'expanded': s:expanded, 'found': len(found), 'valid': len(cands)}
+  let no = etc#engine#declined(get(a:opts, 'declined', {}), a:examples)
+  call filter(cands, 'index(no, v:val.keys) < 0')
+  let stats = {'expanded': s:expanded, 'found': len(found), 'valid': len(cands), 'declined': len(no)}
   if s:golf
     call map(cands, 'extend(v:val, {"cost": 2 * strchars(v:val.keys)})')
     call sort(cands, {x, y -> x.cost - y.cost})
@@ -1591,6 +1593,15 @@ func! etc#engine#solve(examples, targets, hints, opts) abort
   let stats.execs = s:execs
   let stats.ms = float2nr(reltimefloat(reltime(s:t0)) * 1000)
   return {'choices': choices, 'stats': stats}
+endfunc
+
+" The programs in {all}, by example, that were turned down for any of these.
+func! etc#engine#declined(all, examples) abort
+  let out = []
+  for [B, A; _] in a:examples
+    let out += get(a:all, string([B, A]), [])
+  endfor
+  return out
 endfunc
 
 " Little things the search does not know: A<CR> is o.
@@ -1719,9 +1730,11 @@ func! s:rank(cands, ex, targets, hints) abort
       let cand.fails = fails
       let cand.outs = outs
       let cand.votes = 1
+      let cand.twins = [cand.keys]
       let groups[id] = cand
     else
       let groups[id].votes += 1
+      call add(groups[id].twins, cand.keys)
       if cand.cost < groups[id].cost
         call extend(groups[id], {'cost': cand.cost, 'keys': cand.keys, 'steps': cand.steps})
       endif
@@ -1805,6 +1818,7 @@ endfunc
 "   only       if it is there, work on no other lines than these
 "   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...]
 "   examples, hints   for 'infer': what to learn from, instead of the undo file
+"   declined   programs not to come up with again, see etc#engine#declined()
 "   options that matter to motions, budget in ms, burst in seconds
 func! etc#engine#main(in, out) abort
   try
@@ -1840,7 +1854,7 @@ func! s:work(job) abort
   for [name, value] in items(a:job.options)
     exe 'let &' . name . ' = value'
   endfor
-  let opts = {'budget': a:job.budget, 'golf': a:job.task ==# 'golf'}
+  let opts = {'budget': a:job.budget, 'golf': a:job.task ==# 'golf', 'declined': get(a:job, 'declined', {})}
   call s:reset(opts)
 
   if a:job.task ==# 'golf'
@@ -1858,11 +1872,13 @@ func! s:work(job) abort
   " The most telling reading of history first.  Settle for less only if it
   " gets us nowhere.
   let best = {}
+  let declined = 0
   for [pairs, hints] in seen
     let lines = has_key(a:job, 'examples') ? a:job.skip : s:lines_of(pairs)
     let targets = s:targets(now, a:job, lines)
     if empty(targets) && pairs isnot seen[-1][0] | continue | endif
     let r = etc#engine#solve(pairs, targets, hints, opts)
+    let declined += r.stats.declined
     if empty(r.choices) | continue | endif
     call extend(r, {'learned': lines, 'examples': pairs, 'hints': hints})
     let top = r.choices[0]
@@ -1873,7 +1889,8 @@ func! s:work(job) abort
       break
     endif
   endfor
-  return empty(best) ? {'error': 'I see what you did, but not how to do it again'} : best
+  return !empty(best) ? best : declined ? {'error': 'you turned down all my ideas', 'choices': []}
+        \ : {'error': 'I see what you did, but not how to do it again'}
 endfunc
 
 func! s:targets(lines, job, skip) abort

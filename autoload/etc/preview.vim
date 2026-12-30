@@ -274,6 +274,11 @@ func! s:converse(Ask) abort
       call s:turn(1)
     elseif c ==# "\<S-Tab>" || c ==# "\<C-p>"
       call s:turn(-1)
+    elseif c ==# 'x'
+      call etc#decline(remove(s:choices, s:at), s:examples(s:taught))
+      if empty(s:choices) | return {} | endif
+      call s:choose(s:choices, s:at % len(s:choices))
+      call s:show_change()
     elseif c ==# 'e'
       call s:edit(a:Ask)
     elseif c ==# 'c'
@@ -442,7 +447,7 @@ func! s:explain() abort
     let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
           \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
   endif
-  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', 's      settle which idea is right', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', '"x     keep it as macro x']
+  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', 's      settle which idea is right', 'x      not this idea, now or later', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', '"x     keep it as macro x']
   call s:popup(text, 'any key to go back')
 endfunc
 

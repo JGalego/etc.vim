@@ -14,6 +14,8 @@ let s:register = ''
 let s:program = {}
 " what s:program came from: programs, examples and hints as in b:etc_done
 let s:lesson = {}
+" what the user turned down: for an example, as a string, the keys of programs
+let s:declined = {}
 
 " g. and friends {{{1
 
@@ -109,7 +111,7 @@ func! s:infer(where, register, preview, ...) abort
   elseif exists('*getcmdwintype') && getcmdwintype() !=# ''
     return s:complain('not in the command-line window')
   endif
-  let here = extend({'lines': getline(1, '$'), 'options': s:local_options()}, a:where)
+  let here = extend({'lines': getline(1, '$'), 'options': s:local_options(), 'declined': s:declined}, a:where)
   let done = s:done()
   let lesson = a:0 ? a:1 : {}
   if !empty(lesson) && (empty(done) || done.programs !=# lesson.programs)
@@ -118,10 +120,16 @@ func! s:infer(where, register, preview, ...) abort
   if empty(done)
     let r = s:ask(extend({'task': 'infer'}, here))
   else
-    let r = s:ask(extend({'task': 'apply', 'programs': done.programs, 'skip': done.lines}, here))
+    let no = etc#engine#declined(s:declined, done.examples)
+    let programs = filter(copy(done.programs), 'index(no, v:val.keys) < 0')
+    let r = empty(programs) ? {'error': 'you turned down all my ideas', 'choices': []}
+          \ : s:ask(extend({'task': 'apply', 'programs': programs, 'skip': done.lines}, here))
     call extend(r, {'learned': done.learned, 'examples': done.examples, 'hints': done.hints})
   endif
   if has_key(r, 'error')
+    if has_key(r, 'choices')
+      call filter(s:declined, 0)
+    endif
     return s:complain(r.error)
   endif
   let r.skip = empty(done) ? r.learned : done.lines
@@ -152,6 +160,14 @@ endfunc
 func! s:distinct(choices) abort
   let seen = []
   return filter(copy(a:choices), 'index(seen, v:val.changes) < 0 && len(add(seen, v:val.changes))')
+endfunc
+
+" The user does not want {choice} for an edit like {examples}.
+func! etc#decline(choice, examples) abort
+  for [B, A; _] in a:examples
+    let id = string([B, A])
+    let s:declined[id] = get(s:declined, id, []) + [a:choice.keys] + get(a:choice, 'twins', [])
+  endfor
 endfunc
 
 func! s:again(first, last) abort

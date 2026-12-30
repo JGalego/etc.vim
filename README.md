@@ -52,6 +52,7 @@ Now type `g.ip` ("do likewise, in this paragraph"). You see the file as it would
 | `]c` `[c` | next, previous change |
 | `n` `N` | next, previous line where its ideas differ |
 | `s` | settle which idea is right |
+| `x` | not this idea, now or later |
 | `-` | leave this line alone |
 | `c` | correct this line, and learn from it |
 | `e` | edit the program, and look again |

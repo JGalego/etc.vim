@@ -410,6 +410,37 @@ func! Test_settle() abort
   call Is('and does nothing when there is nothing to settle', Lines(), ['a;', 'a;'])
 endfunc
 
+func! Test_decline() abort
+  let text = ['wash', 'rinse', 'repeat', 'dry']
+  let counted = ['1. wash', '2. rinse', '3. repeat', '4. dry']
+  call Fresh(text)
+  call Type("I1. \<Esc>")
+  call Type("g.Gx\<Esc>")
+  call Is('x changes nothing yet', Lines(), ['1. wash'] + text[1:])
+  call Type("g.G\<CR>")
+  call Is('but that idea does not come back', Lines(), counted)
+  call Fresh(text)
+  call Type("I1. \<Esc>")
+  %Etc!
+  call Is('not for the same edit elsewhere either', Lines(), counted)
+  call Fresh(['cut', 'dry'])
+  call Type("I1. \<Esc>")
+  %Etc!
+  call Is('another edit is another matter', Lines(), ['1. cut', '1. dry'])
+  call Fresh(text)
+  call Type("I1. \<Esc>")
+  let out = ''
+  for i in range(50)
+    let out = execute('call Type("g.Gx\<Esc>")', '')
+    if out =~# 'you turned down' | break | endif
+  endfor
+  " there was no preview to take that last x
+  silent undo
+  call Is('until there are none left', [Lines(), out =~# 'you turned down all my ideas'], [['1. wash'] + text[1:], 1])
+  %Etc!
+  call Is('then it starts all over', Lines(), ['1. wash', '1. rinse', '1. repeat', '1. dry'])
+endfunc
+
 func! Test_correct() abort
   call Fresh(['wash', 'rinse', 'repeat', 'dry'])
   call Type("I1. \<Esc>")
