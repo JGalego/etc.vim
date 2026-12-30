@@ -62,6 +62,16 @@ that you can keep in a register and use without this plugin.
                                 :g/TODO/Etc!
 <
 
+                                                *:Etc&*
+:[range]Etc[!]&[x] [/{pattern}/]
+                        Do the same as last time, in this buffer or in another
+                        one.  It does not look at your edits again.  To go
+                        through all files in the |argument-list|, with a
+                        preview of each: >
+                                :argdo %Etc& | update
+<                       Or without, in the lines of the |quickfix| list: >
+                                :cdo .Etc!& | update
+<
 ==============================================================================
 3. EXAMPLES                                     *etc-examples*
 
@@ -239,7 +249,7 @@ nothing left to do there
         program does not fit them.
 
 nothing to repeat
-        |.| has no program yet.  Use |g.| first.
+        |.| and |:Etc&| have no program yet.  Use |g.| first.
 
 that changes nothing
         The program you typed does not do anything to these lines, or fails on

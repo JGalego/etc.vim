@@ -303,6 +303,34 @@ func! Test_pattern() abort
   call Is('a comment is a comment', Lines(), ['a;', 'b;', '', 'c'])
 endfunc
 
+func! Test_other_files() abort
+  call Fresh(['x = a', 'y = b', 'z = c'])
+  call Type("A;\<Esc>")
+  2Etc!
+  call Is('one line first', Lines(), ['x = a;', 'y = b;', 'z = c'])
+  %Etc!&
+  call Is(':Etc!& does the rest, and nothing twice', Lines(), ['x = a;', 'y = b;', 'z = c;'])
+  call Fresh(['p = 1', '# no', 'q = 2'])
+  %Etc!& /=/
+  call Is('and the same in another buffer', Lines(), ['p = 1;', '# no', 'q = 2;'])
+  call Type('u')
+  call Type(":%Etc&\<CR>?x-\<CR>")
+  call Is('with a preview', Lines(), ['p = 1', '# no;', 'q = 2;'])
+  call Fresh(['name', 'age'])
+  call Type(":%Etc&\<CR>c\<C-u>name,\<CR>\<Esc>")
+  call Is('where <Esc> leaves everything alone', Lines(), ['name', 'age'])
+  call Fresh(['wash', 'rinse', 'repeat'])
+  call Type("I1. \<Esc>")
+  2Etc!
+  let files = map(['a', 'b'], 'tempname() . v:val')
+  for f in files | call writefile(['cut', 'dry'], f) | endfor
+  exe 'args' join(files)
+  argdo silent %Etc!&q | update
+  call Is(':argdo does all files', map(copy(files), 'readfile(v:val)'), [['1. cut', '1. dry'], ['1. cut', '1. dry']])
+  call Is(':Etc&q leaves a macro', @q =~# '1\. ', 1)
+  %argdelete
+endfunc
+
 func! Test_event() abort
   let s:events = []
   augroup etc_test

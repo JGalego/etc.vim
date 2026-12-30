@@ -12,6 +12,8 @@ let s:engine = expand('<sfile>:p:h') . '/etc/engine.vim'
 let s:fresh = 0
 let s:register = ''
 let s:program = {}
+" what s:program came from: programs, examples and hints as in b:etc_done
+let s:lesson = {}
 
 " g. and friends {{{1
 
@@ -37,7 +39,7 @@ endfunc
 
 " :Etc {{{1
 
-" The argument is [x] [/pattern/].  Returns what comes after a |, for :exe.
+" The argument is [&][x] [/pattern/].  Returns what comes after a |, for :exe.
 " With -bar Vim would do that, but also take a " in the pattern for a comment.
 func! etc#command(first, last, range, bang, arg) abort
   let [_, what, slash, pattern, rest; more] = matchlist(a:arg, '\v^([^|"/ \t]*)\s*%((/)(%(\\.|[^\\/])*)/?)?\s*(.*)$')
@@ -49,8 +51,11 @@ func! etc#command(first, last, range, bang, arg) abort
   if what ==# '?'
     call s:golf()
     return next
-  elseif what !=# '' && what !~# '^\a$'
+  elseif what !~# '^&\=\a\=$'
     call s:complain('that is not a register: ' . what)
+    return ''
+  elseif what[0] ==# '&' && empty(s:program)
+    call s:complain('nothing to repeat')
     return ''
   endif
   let [first, last] = [a:first, a:last]
@@ -65,7 +70,7 @@ func! etc#command(first, last, range, bang, arg) abort
       return ''
     endif
   endif
-  call s:infer(where, what, !a:bang)
+  call s:infer(where, matchstr(what, '\a'), !a:bang, what[0] ==# '&' ? s:lesson : {})
   return next
 endfunc
 
@@ -97,7 +102,8 @@ endfunc
 " What it does {{{1
 
 " {where} has the first and the last line to do, and maybe a list: only these.
-func! s:infer(where, register, preview) abort
+" An optional {lesson} is something to do again, perhaps in another buffer.
+func! s:infer(where, register, preview, ...) abort
   if !&modifiable
     return s:complain("'modifiable' is off")
   elseif exists('*getcmdwintype') && getcmdwintype() !=# ''
@@ -105,6 +111,10 @@ func! s:infer(where, register, preview) abort
   endif
   let here = extend({'lines': getline(1, '$'), 'options': s:local_options()}, a:where)
   let done = s:done()
+  let lesson = a:0 ? a:1 : {}
+  if !empty(lesson) && (empty(done) || done.programs !=# lesson.programs)
+    let done = extend({'learned': [], 'lines': []}, lesson)
+  endif
   if empty(done)
     let r = s:ask(extend({'task': 'infer'}, here))
   else
@@ -115,6 +125,7 @@ func! s:infer(where, register, preview) abort
     return s:complain(r.error)
   endif
   let r.skip = empty(done) ? r.learned : done.lines
+  let r.choices = s:distinct(r.choices)
   if empty(filter(copy(r.choices), '!empty(v:val.changes)'))
     if a:register ==# ''
       return s:in_global() ? '' : s:complain('nothing left to do there')
@@ -135,6 +146,12 @@ func! s:infer(where, register, preview) abort
   let programs = map([choice] + filter(copy(r.choices), 'v:val.keys !=# choice.keys'), '{"keys": v:val.keys, "steps": v:val.steps}')
   call s:perform(choice, a:register,
         \ {'programs': programs, 'learned': r.learned, 'lines': r.skip, 'examples': r.examples, 'hints': r.hints})
+endfunc
+
+" Ideas that differed elsewhere may be the same here.
+func! s:distinct(choices) abort
+  let seen = []
+  return filter(copy(a:choices), 'index(seen, v:val.changes) < 0 && len(add(seen, v:val.changes))')
 endfunc
 
 func! s:again(first, last) abort
@@ -169,6 +186,7 @@ endfunc
 " to top, as one change.
 func! s:perform(choice, register, done) abort
   let s:program = {'keys': a:choice.keys, 'steps': a:choice.steps}
+  let s:lesson = {'programs': a:done.programs, 'examples': a:done.examples, 'hints': a:done.hints}
   let changes = a:choice.changes
   for [lnum, lines] in reverse(copy(changes))
     call setline(lnum, lines[0])

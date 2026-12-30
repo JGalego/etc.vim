@@ -397,8 +397,10 @@ func! s:explain() abort
     endfor
     call add(text, line)
   endfor
-  let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
-        \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
+  if !empty(s:learned)
+    let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
+          \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
+  endif
   let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', '"x     keep it as macro x']
   let width = min([&columns - 4, max(map(copy(text), 'strdisplaywidth(v:val)'))])
   let row = &lines - &cmdheight - 1

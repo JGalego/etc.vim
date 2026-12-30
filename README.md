@@ -71,6 +71,7 @@ If one example is not enough to go by, correct a line with `c`, or edit a second
 | `:[range]Etc [q]` | the same as a command; without a range, the paragraph |
 | `:[range]Etc!` | do not ask, just do it |
 | `:[range]Etc /pattern/` | only the lines that match |
+| `:[range]Etc&` | the same as last time, also in another file: `:argdo %Etc& \| update` |
 | `:Etc?` | how could I have made that last edit with fewer keys? |
 
 ## Setup
