@@ -1,4 +1,4 @@
-Output build/golf.gif
+Output build/golf/
 Source look.tape
 
 Hide

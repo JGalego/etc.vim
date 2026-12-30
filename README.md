@@ -1,6 +1,6 @@
 <p align="center"><img src="banner.svg" alt="etc.vim: you do the first one, Vim does the rest" width="100%"></p>
 
-![etc.vim at work: one line is edited by hand, then g. does the same to the others](demo/demo.gif)
+![etc.vim at work: one line is edited by hand, then g. does the same to the others](demo/demo.webp)
 
 ## What is it
 

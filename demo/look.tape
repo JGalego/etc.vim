@@ -5,13 +5,8 @@ Set FontFamily "DejaVu Sans Mono"
 Set FontSize 22
 Set Width 1200
 Set Height 720
-Set Padding 0
-Set Margin 24
-Set MarginFill "#7aa2f7"
-Set BorderRadius 10
-Set WindowBar Colorful
-Set WindowBarSize 36
-Set Theme "TokyoNight"
+Set Padding 20
+Set Theme { "background": "#1a1b26", "foreground": "#c0caf5", "cursor": "#c0caf5" }
 Set CursorBlink false
 Set Framerate 20
 Set TypingSpeed 55ms

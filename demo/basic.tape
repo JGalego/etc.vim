@@ -1,4 +1,4 @@
-Output build/basic.gif
+Output build/basic/
 Source look.tape
 
 Hide

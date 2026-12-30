@@ -4,7 +4,7 @@
 #   make test VIM="nvim --headless"
 #   make bench           how often is the first guess right?
 #   make lint            needs vint
-#   make demo            record demo/demo.gif; needs vhs, ffmpeg and Neovim
+#   make demo            record the films in demo/; needs vhs, ffmpeg and Neovim
 
 # Vim reads $VIM as well and would look for its files there.
 unexport VIM
@@ -27,20 +27,26 @@ bench-%:
 	echo "$*"; sed -n 's/^== \([0-9]\) \([0-9]*\) \([0-9]*\) \([0-9]*\) \([0-9]*\) .*/  \1 example(s): first guess right \2 of \4, offered at all \3 of \4/p' $(OUT).$*; \
 	rm -f $(OUT).$*
 
-# One recording per scene: vhs keeps all frames in memory, over 1 GB for the longest.
-SCENES = init block basic big golf logo
-JOIN   = ffmpeg -v error -y -f concat -i list
+# One recording per scene, as frames: vhs would hold a whole film in memory.
+SCENES = init block basic golf
+FPS    = 20
+LAYER  = -framerate $(FPS) -i build/$*/frame
 
 demo: $(SCENES:%=demo-%)
 	@$(MAKE) -s demo-join
 
-demo-join:
-	@cd demo/build && printf "file '%s.gif'\n" $(SCENES) >list && \
-	$(JOIN) -vf palettegen palette.png && \
-	$(JOIN) -i palette.png -lavfi paletteuse=dither=none:diff_mode=rectangle ../demo.gif
-
 demo-%:
-	@mkdir -p demo/build; cd demo && touch build/$*.start && vhs $*.tape >build/$*.out 2>&1 && \
-	cat build/$*.log && test build/$*.log -nt build/$*.start && grep -q '^ok' build/$*.log
+	@cd demo && mkdir -p build && rm -rf build/$* build/$*.log && vhs $*.tape >build/$*.out 2>&1; \
+	cat build/$*.log && grep -q '^ok' build/$*.log && \
+	ffmpeg -v error -y $(LAYER)-text-%05d.png $(LAYER)-cursor-%05d.png \
+	  -lavfi overlay=format=rgb,pad=1200:720:-1:-1:0x1a1b26 -c:v ffv1 -pix_fmt bgr0 build/$*.mkv
+
+demo-join: join-demo
+join-demo:  PARTS = $(SCENES)
+
+join-%:
+	@cd demo && printf "file '%s.mkv'\n" $(PARTS) >build/$*.list && \
+	ffmpeg -v error -y -f concat -i build/$*.list -vf tpad=stop_mode=clone:stop_duration=2.5 \
+	  -c:v libwebp_anim -lossless 1 -loop 0 $*.webp
 
 .PHONY: test lint bench demo demo-join
