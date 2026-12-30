@@ -448,12 +448,15 @@ func! s:prompt() abort
   if s:stored !=# ''
     let info .= '  @' . s:stored
   endif
+  let room = get(v:, 'echospace', &columns - 14) - strdisplaywidth(info . '  ? help')
   let help = ''
-  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  n differs'] : []) + ['  - drop', '  c correct', '  e edit', '  ? help']
-    if strdisplaywidth(info . help . h) <= get(v:, 'echospace', &columns - 14)
+  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  n differs'] : [])
+        \ + ['  - drop', '  c correct', '  e edit']
+    if strdisplaywidth(help . h) <= room
       let help .= h
     endif
   endfor
+  let help .= '  ? help'
   echo info
   echohl Comment | echon help | echohl None
 endfunc
