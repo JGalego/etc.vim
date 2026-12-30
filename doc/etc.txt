@@ -100,8 +100,11 @@ Count, from two examples: `I1. <Esc>jI2. <Esc>` >
 The window shows the file as it would be.  Your buffer has not been changed,
 and if you say no there will be nothing in its undo history either.
 
+                                                *etc_<CR>* *etc_y*
 <CR>  y                 do it
+                                                *etc_<Esc>* *etc_q*
 <Esc>  q                leave it
+                                                *etc_<Tab>* *etc_<S-Tab>*
 <Tab>  <S-Tab>          the next, previous idea.  Programs that would do the
                         same to your lines count as one idea.
                                                 *etc_]c* *etc_[c*
@@ -115,10 +118,14 @@ n  N                    go to the next, previous line where the ideas differ:
                                                 *etc_c*
 c                       correct the line under the cursor.  It counts as one
                         more example, and the ideas are worked out again.
+                                                *etc_e*
 e                       edit the program, then look again
+                                                *etc_?*
 ?                       explain it, step by step, and list these keys
+                                                *etc_quote*
 "x                      store the macro in register x
-j k CTRL-D CTRL-U CTRL-F CTRL-B g G
+
+j k CTRL-E CTRL-Y CTRL-D CTRL-U CTRL-F CTRL-B g G
                         look around
 
 A line on which the program fails is skipped: like a macro, it stops at the
