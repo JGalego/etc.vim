@@ -70,6 +70,7 @@ If one example is not enough to go by, correct a line with `c`, or edit a second
 | `.` | once more, over here |
 | `:[range]Etc [q]` | the same as a command; without a range, the paragraph |
 | `:[range]Etc!` | do not ask, just do it |
+| `:[range]Etc /pattern/` | only the lines that match |
 | `:Etc?` | how could I have made that last edit with fewer keys? |
 
 ## Setup

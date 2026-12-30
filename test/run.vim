@@ -267,6 +267,42 @@ func! Test_global() abort
   call Is('also when that adds lines', Lines(), ['a(', ')', 'b(', ')', '-', 'c(', ')'])
 endfunc
 
+func! Test_pattern() abort
+  let text = ['x = a', '# note', 'y = "b"', 'z = c|d', '# note', '', 'v = d']
+  call Fresh(text)
+  call Type("A;\<Esc>")
+  let @/ = 'mine'
+  %Etc! /=/
+  call Is(':%Etc! /=/ does the lines that match', Lines(), ['x = a;', '# note', 'y = "b";', 'z = c|d;', '# note', '', 'v = d;'])
+  call Is('and leaves @/ alone', @/, 'mine')
+  call Fresh(text)
+  call Type("A;\<Esc>")
+  call Type(":%Etc /\"\\|#/\<CR>\<CR>")
+  call Is('with a preview, a quote and a bar', Lines(), ['x = a;', '# note;', 'y = "b";', 'z = c|d', '# note;', '', 'v = d'])
+  call Fresh(text)
+  call Type("A;\<Esc>")
+  let @/ = '\u'
+  set ignorecase smartcase
+  let g:after = 0
+  %Etc! w /D/ | let g:after = 1
+  let g:after += 1
+  call Is("'smartcase' is respected, no match is no change", [Lines()[1:], g:after], [text[1:], 2])
+  %Etc! /note | let g:after = 3
+  set ignorecase& smartcase&
+  call Is('the last / may be left out, but not before a bar', [Lines()[1:], g:after], [text[1:], 2])
+  %Etc! /note/ | let g:after = 4
+  call Is('a bar ends the command', [Lines()[1], Lines()[4], g:after], ['# note;', '# note;', 4])
+  let @/ = '[yz] ='
+  %Etc! //
+  call Is('an empty pattern is the last one', Lines(), ['x = a;', '# note;', 'y = "b";', 'z = c|d;', '# note;', '', 'v = d'])
+  let out = execute('%Etc! /\(/') . execute('%Etc! /a/ b')
+  call Is('says what is wrong', [out =~# 'E5\d', out =~# 'I do not understand: b'], [1, 1])
+  call Fresh(['a', 'b', '', 'c'])
+  call Type("A;\<Esc>")
+  Etc! " all
+  call Is('a comment is a comment', Lines(), ['a;', 'b;', '', 'c'])
+endfunc
+
 func! Test_event() abort
   let s:events = []
   augroup etc_test

@@ -27,7 +27,7 @@ func! etc#operator(type) abort
   let [first, last] = [line("'["), line("']")]
   if s:fresh
     let s:fresh = 0
-    call s:infer(first, last, s:register, 1)
+    call s:infer({'first': first, 'last': last}, s:register, 1)
   elseif empty(s:program)
     call s:complain('nothing to repeat')
   else
@@ -37,17 +37,51 @@ endfunc
 
 " :Etc {{{1
 
+" The argument is [x] [/pattern/].  Returns what comes after a |, for :exe.
+" With -bar Vim would do that, but also take a " in the pattern for a comment.
 func! etc#command(first, last, range, bang, arg) abort
-  if a:arg ==# '?'
-    return s:golf()
-  elseif a:arg !=# '' && a:arg !~# '^\a$'
-    return s:complain('that is not a register: ' . a:arg)
+  let [_, what, slash, pattern, rest; more] = matchlist(a:arg, '\v^([^|"/ \t]*)\s*%((/)(%(\\.|[^\\/])*)/?)?\s*(.*)$')
+  if rest !~# '^\%([|"].*\)\=$'
+    call s:complain('I do not understand: ' . rest)
+    return ''
+  endif
+  let next = rest[0] ==# '|' ? rest[1:] : ''
+  if what ==# '?'
+    call s:golf()
+    return next
+  elseif what !=# '' && what !~# '^\a$'
+    call s:complain('that is not a register: ' . what)
+    return ''
   endif
   let [first, last] = [a:first, a:last]
   if a:range == 0 && !s:in_global()
     let [first, last] = [line("'{"), line("'}")]
   endif
-  call s:infer(first, last, a:arg, !a:bang)
+  let where = {'first': first, 'last': last}
+  if slash !=# ''
+    let where.only = s:matching(first, last, pattern)
+    if type(where.only) == type('')
+      call s:complain(where.only)
+      return ''
+    endif
+  endif
+  call s:infer(where, what, !a:bang)
+  return next
+endfunc
+
+" The lines that :g would do.  Or what is wrong with {pattern}.
+func! s:matching(first, last, pattern) abort
+  let lines = []
+  let view = winsaveview()
+  try
+    exe printf('silent keepjumps keeppatterns %d,%dg/%s/call add(lines, line("."))', a:first, a:last, a:pattern)
+  catch /^Vim(\a\+):E486:/
+  catch
+    return substitute(v:exception, '^Vim\%((\a\+)\)\=:', '', '')
+  finally
+    call winrestview(view)
+  endtry
+  return lines
 endfunc
 
 " Are we called by :g?  Vim does not say, but it refuses to do this then.
@@ -62,13 +96,14 @@ endfunc
 
 " What it does {{{1
 
-func! s:infer(first, last, register, preview) abort
+" {where} has the first and the last line to do, and maybe a list: only these.
+func! s:infer(where, register, preview) abort
   if !&modifiable
     return s:complain("'modifiable' is off")
   elseif exists('*getcmdwintype') && getcmdwintype() !=# ''
     return s:complain('not in the command-line window')
   endif
-  let here = {'lines': getline(1, '$'), 'options': s:local_options(), 'first': a:first, 'last': a:last}
+  let here = extend({'lines': getline(1, '$'), 'options': s:local_options()}, a:where)
   let done = s:done()
   if empty(done)
     let r = s:ask(extend({'task': 'infer'}, here))

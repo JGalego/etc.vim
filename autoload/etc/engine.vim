@@ -1802,6 +1802,7 @@ endfunc
 "   task    'infer', 'golf' or 'apply'
 "   text    file with the buffer, undo: file with its undo history
 "   first, last, skip   lines to work on, lines in there to leave alone
+"   only       if it is there, work on no other lines than these
 "   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...]
 "   examples, hints   for 'infer': what to learn from, instead of the undo file
 "   options that matter to motions, budget in ms, burst in seconds
@@ -1849,7 +1850,7 @@ func! s:work(job) abort
     return extend(r, {'before': B, 'after': A, 'lnum': lnum})
   endif
 
-  let targets = s:targets(now, a:job.first, a:job.last, a:job.skip)
+  let targets = s:targets(now, a:job, a:job.skip)
   if a:job.task ==# 'apply'
     return {'choices': map(copy(a:job.programs), 'extend(etc#engine#apply(v:val.keys, targets), v:val)')}
   endif
@@ -1859,7 +1860,7 @@ func! s:work(job) abort
   let best = {}
   for [pairs, hints] in seen
     let lines = has_key(a:job, 'examples') ? a:job.skip : s:lines_of(pairs)
-    let targets = s:targets(now, a:job.first, a:job.last, lines)
+    let targets = s:targets(now, a:job, lines)
     if empty(targets) && pairs isnot seen[-1][0] | continue | endif
     let r = etc#engine#solve(pairs, targets, hints, opts)
     if empty(r.choices) | continue | endif
@@ -1875,11 +1876,11 @@ func! s:work(job) abort
   return empty(best) ? {'error': 'I see what you did, but not how to do it again'} : best
 endfunc
 
-func! s:targets(lines, first, last, skip) abort
+func! s:targets(lines, job, skip) abort
   let out = []
   let skip = {}
   for l in a:skip | let skip[l] = 1 | endfor
-  for l in range(a:first, a:last)
+  for l in get(a:job, 'only', range(a:job.first, a:job.last))
     if !has_key(skip, l) | call add(out, [a:lines[l - 1], l]) | endif
   endfor
   return out

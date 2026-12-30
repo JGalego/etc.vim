@@ -50,11 +50,16 @@ that you can keep in a register and use without this plugin.
                         at your edits again and does not ask.
 
                                                 *:Etc*
-:[range]Etc[!] [x]      Like |g.| for the lines in [range], by default the
+:[range]Etc[!] [x] [/{pattern}/]
+                        Like |g.| for the lines in [range], by default the
                         paragraph the cursor is in.  With ! there is no
                         preview.  With [x] the macro is stored in register x.
-                        With |:g| it does the lines that match: >
-                                :g/pattern/Etc!
+                        With {pattern} it does only the lines that match: >
+                                :%Etc /TODO/
+<                       An empty {pattern} is the last one searched for.
+                        |:g| works too, but takes one line at a time, without
+                        a preview that shows them all: >
+                                :g/TODO/Etc!
 <
 
 ==============================================================================
@@ -213,6 +218,9 @@ temporary files are deleted.
 
 ==============================================================================
 10. MESSAGES                                    *etc-messages*
+
+I do not understand: {text}
+        There is something after the arguments of |:Etc|.
 
 make an edit first, then ask me for more of the same
         There is no change in the undo history of this buffer to learn from.

@@ -26,7 +26,7 @@ nnoremap <silent> <expr> <Plug>(etc)      etc#start()
 xnoremap <silent> <expr> <Plug>(etc)      etc#start()
 nnoremap <silent> <expr> <Plug>(etc-line) etc#start() . '_'
 
-command! -bang -bar -range -nargs=? Etc call etc#command(<line1>, <line2>, <range>, <bang>0, <q-args>)
+command! -bang -range -nargs=? Etc exe etc#command(<line1>, <line2>, <range>, <bang>0, <q-args>)
 
 if !get(g:, 'etc_no_mappings', 0)
   if !hasmapto('<Plug>(etc)', 'n') && empty(maparg('g.', 'n'))
