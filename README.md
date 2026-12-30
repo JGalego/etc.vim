@@ -54,6 +54,7 @@ Now type `g.ip` ("do likewise, in this paragraph"). You see the file as it would
 | `<Esc>` | leave everything alone |
 | `<Tab>` | you meant something else |
 | `]c` `[c` | next, previous change |
+| `n` `N` | next, previous line where its ideas differ |
 | `-` | leave this line alone |
 | `e` | edit the program, and look again |
 | `?` | explain the program |

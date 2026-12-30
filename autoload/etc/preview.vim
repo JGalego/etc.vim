@@ -43,7 +43,7 @@ func! etc#preview#choose(result, Retry) abort
     return {}
   finally
     call s:leave()
-    unlet! s:lines s:from s:marks s:kept
+    unlet! s:lines s:from s:marks s:kept s:disputes
   endtry
 endfunc
 
@@ -175,6 +175,20 @@ func! s:jump(lnums, by) abort
   endif
 endfunc
 
+" The lines on which the choices do not all agree.
+func! s:disputed() abort
+  if exists('s:disputes') | return s:disputes | endif
+  let votes = {}
+  for choice in s:choices
+    for [lnum, new] in choice.changes
+      let votes[lnum] = add(get(votes, lnum, []), new)
+    endfor
+  endfor
+  call filter(votes, 'len(v:val) < len(s:choices) || !empty(filter(copy(v:val), "v:val !=# " . string(v:val[0])))')
+  let s:disputes = sort(map(keys(votes), 'str2nr(v:val)'), 'n')
+  return s:disputes
+endfunc
+
 func! s:changed() abort
   return map(copy(s:choices[s:at].changes), 'v:val[0]')
 endfunc
@@ -244,6 +258,8 @@ func! s:converse(Retry) abort
       if nr2char(getchar()) ==# 'c'
         call s:jump(s:changed(), c ==# ']' ? 1 : -1)
       endif
+    elseif c ==? 'n'
+      call s:jump(s:disputed(), c ==# 'n' ? 1 : -1)
     elseif c ==# '-'
       call s:drop()
     elseif c ==# 'j' || c ==# "\<Down>"
@@ -301,6 +317,7 @@ func! s:edit(Retry) abort
     return
   endif
   call insert(s:choices, r.choices[0], s:at)
+  unlet! s:disputes
   let s:stored = ''
   call s:render()
 endfunc
@@ -321,7 +338,7 @@ func! s:explain() abort
   endfor
   let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
         \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
-  let text += ['', ']c [c  next, previous change', '-      leave this line alone, or not', 'e      edit the program', '"x     keep it as macro x']
+  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', '-      leave this line alone, or not', 'e      edit the program', '"x     keep it as macro x']
   let width = min([&columns - 4, max(map(copy(text), 'strdisplaywidth(v:val)'))])
   let row = &lines - &cmdheight - 1
   if has('nvim')
@@ -372,7 +389,7 @@ func! s:prompt() abort
     let info .= '  @' . s:stored
   endif
   let help = ''
-  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other'] : []) + ['  - drop', '  e edit', '  ? help']
+  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  n differs'] : []) + ['  - drop', '  e edit', '  ? help']
     if strdisplaywidth(info . help . h) <= get(v:, 'echospace', &columns - 14)
       let help .= h
     endif

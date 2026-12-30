@@ -66,6 +66,9 @@ and if you say no there will be nothing in its undo history either.
                         same to your lines count as one idea.
                                                 *etc_]c* *etc_[c*
 ]c  [c                  go to the next, previous change
+                                                *etc_n* *etc_N*
+n  N                    go to the next, previous line where the ideas differ:
+                        what they agree on is less likely to be wrong
                                                 *etc_-*
 -                       leave the line under the cursor alone; press it again
                         to change your mind

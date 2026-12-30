@@ -274,6 +274,13 @@ func! Test_drop() abort
   call Is('and it can still be done later', Lines(), ['a(', ')', 'b(', ')', 'c(', ')', 'd(', ')'])
 endfunc
 
+func! Test_differ() abort
+  call Fresh(['f(a)', 'g(b)', 'h(c)', 'k(d(e))', 'm(f)'])
+  call Type("f(ci(x\<Esc>")
+  call Type("g.Gn\"a-\<CR>")
+  call Is('n goes where the ideas differ', [Lines()[0:2], Lines()[4], Lines()[3]], [['f(x)', 'g(x)', 'h(x)'], 'm(x)', 'k(d(e))'])
+endfunc
+
 func! Test_golf() abort
   call Fresh(['say("hello", 1)'])
   call Type("f\"lxxxxxibye\<Esc>")
