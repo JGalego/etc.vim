@@ -12,6 +12,7 @@ License: same terms as Vim itself, see |license|
 6. What it can learn    |etc-learn|
 7. Settings             |etc-settings|
 8. How it works         |etc-how|
+9. Messages             |etc-messages|
 
 ==============================================================================
 1. INTRODUCTION                                 *etc-intro*
@@ -183,5 +184,53 @@ be what you meant, and programs that treat them alike are the same idea.
 The lines you get are the ones the program produced in that second Vim.  They
 are put in the buffer as one change.  CTRL-C interrupts the search.  The
 temporary files are deleted.
+
+==============================================================================
+9. MESSAGES                                     *etc-messages*
+
+make an edit first, then ask me for more of the same
+        There is no change in the undo history of this buffer to learn from.
+
+I can only learn from lines that were changed or added to, not from joining or
+deleting them
+        See |etc-learn|.
+
+I see what you did, but not how to do it again
+I see what you did, but not how
+        The search found no program.  Make the edit in a second line, so that
+        there is more to go by, or allow more time with |g:etc_timeout|.
+
+nothing left to do there
+        The lines are blank, are the examples, have been done already, or the
+        program does not fit them.
+
+nothing to repeat
+        |.| has no program yet.  Use |g.| first.
+
+that changes nothing
+        The program you typed does not do anything to these lines, or fails on
+        all of them.
+
+that is not a register: {x}
+        |:Etc| takes one letter, or ? for |etc-golf|.
+
+not in the command-line window
+        Close it first, see |cmdline-window|.
+
+this file is encrypted, and I would have to write it to a temporary file
+        See |encryption|.  There is no way around this one.
+
+there is text here that is not valid {encoding}
+        The file was read with the wrong encoding.  Try |++enc|.
+
+timed out
+        The second Vim took far longer than |g:etc_timeout| and was stopped.
+
+cannot start {vim}
+the child Vim died: {vim}
+        Try that Vim from a shell, or set another one with |g:etc_progpath|.
+
+this needs {feature}
+        This Vim cannot run the plugin.  |:version| lists what it can do.
 
  vim:tw=78:ts=8:noet:ft=help:norl:

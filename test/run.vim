@@ -188,7 +188,8 @@ endfunc
 
 func! Test_docs() abort
   let doc = readfile(s:root . '/doc/etc.txt')
-  let code = join(map(glob(s:root . '/plugin/*.vim', 0, 1) + glob(s:root . '/autoload/**/*.vim', 0, 1), 'join(readfile(v:val), "\n")'), "\n")
+  let code = join(map(['plugin/etc.vim', 'autoload/etc.vim', 'autoload/etc/engine.vim', 'autoload/etc/preview.vim', 'autoload/etc/keys.vim'],
+        \ 'v:val . "\n" . join(readfile(s:root . "/" . v:val), "\n")'), "\n")
   let tags = s:all(join(doc, "\n"), '\*\zs[^* \t\n|]\+\ze\*')
   let names = s:all(code, '<Plug>([^)]*)') + s:all(code, 'highlight default link \zs\w\+')
         \ + map(s:all(code, "get(g:, '\\zsetc_\\w\\+"), '"g:" . v:val')
@@ -198,6 +199,14 @@ func! Test_docs() abort
   call map(vim, 'matchstr(v:val, "^[^\t]*")')
   let links = uniq(sort(s:all(join(doc, "\n"), '|\zs[^| \t\n]\+\ze|')))
   call Is('every link in the help leads somewhere', filter(links, 'index(tags, v:val) < 0 && index(vim, v:val) < 0'), [])
+  let said = []
+  let talk = substitute(code, 'autoload/etc/keys.vim.*', '', '')
+  for before in ["complain('", "'error': '", "'error', '", "return '", "string('", "? '", ": '"]
+    let said += s:all(talk, '\V' . before . '\m\zs\%(etc: \)\?\a\+ [a-zA-Z ,]*\ze')
+  endfor
+  call map(said, 'substitute(v:val, "^etc: \\| $", "", "g")')
+  let text = substitute(join(doc, ' '), '\s\+', ' ', 'g')
+  call Is('every message is explained in the help', [len(said) > 10, filter(said, 'stridx(text, v:val) < 0')], [1, []])
   call Is('the help fits in 78 columns', filter(copy(doc), 'strdisplaywidth(v:val) > 78'), [])
 endfunc
 
