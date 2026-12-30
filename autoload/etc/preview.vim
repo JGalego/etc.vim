@@ -178,14 +178,18 @@ endfunc
 " The lines on which the choices do not all agree.
 func! s:disputed() abort
   if exists('s:disputes') | return s:disputes | endif
-  let votes = {}
+  let [first, votes] = [{}, {}]
   for choice in s:choices
     for [lnum, new] in choice.changes
-      let votes[lnum] = add(get(votes, lnum, []), new)
+      if !has_key(first, lnum)
+        let [first[lnum], votes[lnum]] = [new, 1]
+      elseif first[lnum] ==# new
+        let votes[lnum] += 1
+      endif
     endfor
   endfor
-  call filter(votes, 'len(v:val) < len(s:choices) || !empty(filter(copy(v:val), "v:val !=# " . string(v:val[0])))')
-  let s:disputes = sort(map(keys(votes), 'str2nr(v:val)'), 'n')
+  let n = len(s:choices)
+  let s:disputes = sort(map(keys(filter(votes, 'v:val < n')), 'str2nr(v:val)'), 'n')
   return s:disputes
 endfunc
 
