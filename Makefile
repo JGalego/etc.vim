@@ -6,6 +6,8 @@
 #   make lint            needs vint
 #   make demo            record demo/demo.gif; needs vhs, ffmpeg and Neovim
 
+# Vim reads $VIM as well and would look for its files there.
+unexport VIM
 VIM   = vim
 FLAGS = -Nu NONE -i NONE -n -es
 OUT   = $(or $(TMPDIR),/tmp)/etc-vim-$(shell id -u)

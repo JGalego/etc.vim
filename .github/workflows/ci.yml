@@ -13,6 +13,8 @@ jobs:
     name: ${{ matrix.neovim && 'neovim' || 'vim' }} ${{ matrix.version }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    env:
+      CFLAGS: -O2 -std=gnu17
     strategy:
       fail-fast: false
       matrix:
