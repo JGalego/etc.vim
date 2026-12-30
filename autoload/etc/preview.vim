@@ -1,0 +1,328 @@
+" etc.vim - look before you leap
+"
+" The preview is the file as it would be, in the window where the file was.
+" Your buffer is not touched: a scratch buffer takes its place until you make
+" up your mind, so there is nothing to undo when you say no.
+
+scriptencoding utf-8
+
+let s:cpo_save = &cpo
+set cpo&vim
+
+highlight default link EtcChange  DiffText
+highlight default link EtcLearned DiffAdd
+highlight default link EtcSkipped Comment
+highlight default link EtcKeys    Statement
+
+let s:WINDOW = ['number', 'relativenumber', 'wrap', 'linebreak', 'breakindent', 'list', 'numberwidth',
+      \ 'cursorline', 'colorcolumn', 'signcolumn', 'foldcolumn', 'conceallevel', 'concealcursor']
+let s:BUFFER = ['tabstop', 'softtabstop', 'shiftwidth', 'expandtab', 'iskeyword', 'matchpairs']
+
+" Let the user pick one of {result}.choices.  {Retry} runs other keys on the
+" same lines.  Returns the choice, or {} for none.
+func! etc#preview#choose(result, Retry) abort
+  let s:lines = getline(1, '$')
+  let s:learned = a:result.learned
+  let s:choices = filter(copy(a:result.choices), '!empty(v:val.changes)')
+  let s:at = 0
+  let s:stored = ''
+  let s:matches = []
+  let s:buf = bufnr('%')
+  let s:view = winsaveview()
+  let s:hidden = &l:bufhidden
+  let s:fixed = exists('+winfixbuf') && &l:winfixbuf
+  let s:laststatus = &laststatus
+  try
+    call s:enter()
+    call s:render()
+    return s:converse(a:Retry)
+  catch /^Vim:Interrupt$/
+    return {}
+  finally
+    call s:leave()
+    unlet s:lines
+  endtry
+endfunc
+
+" The window {{{1
+
+func! s:enter() abort
+  let off = s:textoff()
+  let win = {}
+  for o in filter(copy(s:WINDOW), 'exists("+" . v:val)') | let win[o] = eval('&l:' . o) | endfor
+  let local = {}
+  for o in s:BUFFER | let local[o] = eval('&l:' . o) | endfor
+  let syntax = &l:syntax
+  let lang = s:treesitter(s:buf)
+
+  if &laststatus < 2 | set laststatus=2 | endif
+  setlocal bufhidden=hide
+  if s:fixed | setlocal nowinfixbuf | endif
+  noautocmd keepalt keepjumps hide enew
+  setlocal buftype=nofile bufhidden=wipe noswapfile nobuflisted undolevels=-1 nofoldenable nospell
+  for [o, v] in items(local) | exe 'let &l:' . o . ' = v' | endfor
+  for [o, v] in items(win)   | exe 'let &l:' . o . ' = v' | endfor
+  if lang !=# ''
+    call luaeval('pcall(vim.treesitter.start, _A[1], _A[2])', [bufnr('%'), lang])
+  elseif syntax !=# '' && syntax !=# 'OFF'
+    exe 'setlocal syntax=' . syntax
+  endif
+  call setline(1, s:lines)
+  " signs we do not have must not make the text jump
+  if exists('+signcolumn') && s:textoff() < off
+    setlocal signcolumn=yes
+  endif
+endfunc
+
+func! s:leave() abort
+  call s:unmark()
+  if bufnr('%') != s:buf
+    exe 'noautocmd keepalt keepjumps buffer ' . s:buf
+  endif
+  let &l:bufhidden = s:hidden
+  if s:fixed | setlocal winfixbuf | endif
+  if &laststatus != s:laststatus | let &laststatus = s:laststatus | endif
+  call winrestview(s:view)
+endfunc
+
+func! s:textoff() abort
+  redraw
+  return get(getwininfo(win_getid())[0], 'textoff', 0)
+endfunc
+
+func! s:treesitter(buf) abort
+  if !has('nvim-0.9') | return '' | endif
+  try
+    return luaeval('vim.treesitter.highlighter.active[_A] and vim.treesitter.highlighter.active[_A].tree:lang() or ""', a:buf)
+  catch
+    return ''
+  endtry
+endfunc
+
+" The text {{{1
+
+" Show the current choice, and note where it differs: s:marks is a dictionary
+" from line number to [group] or [group, old text, new text].
+func! s:render() abort
+  let choice = s:choices[s:at]
+  let out = []
+  let s:marks = {}
+  let done = 0
+  for [lnum, new] in choice.changes
+    let out += lnum - 1 > done ? s:lines[done : lnum - 2] : []
+    for i in range(len(new))
+      let s:marks[len(out) + 1 + i] = ['EtcChange', i == 0 ? s:lines[lnum - 1] : '', new[i]]
+    endfor
+    let out += new
+    let done = lnum
+  endfor
+  let out += s:lines[done :]
+  let view = winsaveview()
+  silent keepjumps %delete _
+  call setline(1, out)
+
+  " these have moved down by as many lines as were added above them
+  for [group, lnums] in [['EtcLearned', s:learned], ['EtcSkipped', choice.skipped]]
+    let [extra, i] = [0, 0]
+    for l in sort(copy(lnums), 'n')
+      while i < len(choice.changes) && choice.changes[i][0] < l
+        let extra += len(choice.changes[i][1]) - 1
+        let i += 1
+      endwhile
+      let s:marks[l + extra] = [group]
+    endfor
+  endfor
+
+  call winrestview(view.topline == 1 && view.lnum == 1 ? s:view : view)
+  " no use in a preview that shows nothing
+  let first = min(map(filter(items(s:marks), 'v:val[1][0] ==# "EtcChange"'), 'str2nr(v:val[0])'))
+  if first < line('w0') || first > line('w$')
+    call cursor(first, 1)
+    normal! zz
+  endif
+endfunc
+
+func! s:difference(old, new) abort
+  let [a, b] = [split(a:old, '\zs'), split(a:new, '\zs')]
+  let p = 0
+  while p < len(a) && p < len(b) && a[p] ==# b[p] | let p += 1 | endwhile
+  let q = 0
+  while q < len(a) - p && q < len(b) - p && a[-1-q] ==# b[-1-q] | let q += 1 | endwhile
+  let col = len(join(p ? b[: p - 1] : [], ''))
+  let len = len(a:new) - col - len(join(q ? b[-q :] : [], ''))
+  " nothing new to see, something is gone: mark the spot
+  return [col + 1, max([1, len])]
+endfunc
+
+func! s:unmark() abort
+  for id in s:matches | silent! call matchdelete(id) | endfor
+  let s:matches = []
+endfunc
+
+" Only what is on the screen.
+func! s:mark() abort
+  call s:unmark()
+  let todo = {}
+  for l in range(line('w0'), line('w$'))
+    if has_key(s:marks, l)
+      let mark = s:marks[l]
+      if !has_key(todo, mark[0]) | let todo[mark[0]] = [] | endif
+      call add(todo[mark[0]], len(mark) > 1 ? [l] + s:difference(mark[1], mark[2]) : l)
+    endif
+  endfor
+  for [group, list] in items(todo)
+    for i in range(0, len(list) - 1, 8)
+      call add(s:matches, matchaddpos(group, list[i : i + 7], 20))
+    endfor
+  endfor
+endfunc
+
+" The conversation {{{1
+
+func! s:converse(Retry) abort
+  while 1
+    call s:mark()
+    call s:prompt()
+    let c = getchar()
+    let c = type(c) == type(0) ? nr2char(c) : c
+    if c ==# "\<CR>" || c ==# 'y'
+      return s:choices[s:at]
+    elseif c ==# "\<Esc>" || c ==# 'q' || c ==# "\<C-c>"
+      return {}
+    elseif c ==# "\<Tab>" || c ==# "\<C-n>"
+      call s:turn(1)
+    elseif c ==# "\<S-Tab>" || c ==# "\<C-p>"
+      call s:turn(-1)
+    elseif c ==# 'e'
+      call s:edit(a:Retry)
+    elseif c ==# '?'
+      call s:explain()
+    elseif c ==# '"'
+      let r = nr2char(getchar())
+      if r =~# '^\a$'
+        call etc#store(s:choices[s:at], r)
+        let s:stored = r
+      endif
+    elseif c ==# 'j' || c ==# "\<Down>" || c ==# "\<C-e>" || c ==# "\<ScrollWheelDown>"
+      exe "normal! \<C-e>"
+    elseif c ==# 'k' || c ==# "\<Up>" || c ==# "\<C-y>" || c ==# "\<ScrollWheelUp>"
+      exe "normal! \<C-y>"
+    elseif c ==# "\<C-d>" || c ==# "\<C-u>" || c ==# "\<C-f>" || c ==# "\<C-b>"
+          \ || c ==# "\<PageDown>" || c ==# "\<PageUp>" || c ==# 'G'
+      exe 'normal! ' . c
+    elseif c ==# 'g'
+      normal! gg
+    endif
+  endwhile
+endfunc
+
+func! s:turn(by) abort
+  let s:at = (s:at + a:by + len(s:choices)) % len(s:choices)
+  let s:stored = ''
+  call s:render()
+endfunc
+
+" The program is only text.  Change it and see.
+func! s:edit(Retry) abort
+  redraw
+  echohl EtcKeys
+  let new = input('etc. ', etc#keys#show(s:choices[s:at].keys))
+  echohl None
+  let keys = etc#keys#read(new)
+  if keys ==# '' || keys ==# s:choices[s:at].keys
+    return
+  endif
+  let r = a:Retry(keys)
+  if has_key(r, 'error') || empty(r.choices[0].changes)
+    redraw
+    echohl WarningMsg
+    echo 'etc: ' . get(r, 'error', 'that changes nothing') . ' '
+    echohl None
+    call getchar()
+    return
+  endif
+  let mine = extend(r.choices[0], {'steps': [['', keys, '']]})
+  call insert(s:choices, mine, s:at)
+  let s:stored = ''
+  call s:render()
+endfunc
+
+func! s:explain() abort
+  let text = []
+  for [keys, meaning] in etc#keys#explain(s:choices[s:at].steps)
+    let margin = strdisplaywidth(keys) + 3
+    let line = keys . '   '
+    for word in split(meaning, ' ')
+      if strdisplaywidth(line . word) > &columns - 6 && strdisplaywidth(line) > margin
+        call add(text, line)
+        let line = repeat(' ', margin)
+      endif
+      let line .= word . ' '
+    endfor
+    call add(text, line)
+  endfor
+  let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
+        \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
+  let width = min([&columns - 4, max(map(copy(text), 'strdisplaywidth(v:val)'))])
+  let row = &lines - &cmdheight - 1
+  if has('nvim')
+    let buf = nvim_create_buf(v:false, v:true)
+    call nvim_buf_set_lines(buf, 0, -1, v:true, map(text, '" " . v:val'))
+    let win = nvim_open_win(buf, v:false, {'relative': 'editor', 'anchor': 'SW', 'row': row, 'col': 0,
+          \ 'width': width + 1, 'height': len(text), 'style': 'minimal', 'border': 'single', 'noautocmd': v:true})
+    call nvim_win_set_option(win, 'winhighlight', 'NormalFloat:Normal,FloatBorder:Comment')
+  elseif has('popupwin')
+    let win = popup_create(text, {'line': row, 'col': 1, 'pos': 'botleft', 'maxwidth': width,
+          \ 'border': [], 'padding': [0, 0, 0, 1], 'highlight': 'Normal', 'borderhighlight': ['Comment'],
+          \ 'borderchars': &encoding ==# 'utf-8' ? ['─', '│', '─', '│', '┌', '┐', '┘', '└'] : []})
+  else
+    redraw
+    echo join(text, "\n")
+  endif
+  redraw
+  echohl Comment | echo 'any key to go back' | echohl None
+  try
+    call getchar()
+  finally
+    if has('nvim')
+      call nvim_win_close(win, v:true)
+      call nvim_buf_delete(buf, {'force': v:true})
+    elseif has('popupwin')
+      call popup_close(win)
+    endif
+  endtry
+endfunc
+
+" The program goes in the status line, what you can do about it goes below.
+func! s:prompt() abort
+  let choice = s:choices[s:at]
+  let keys = etc#keys#show(choice.keys)
+  let room = winwidth(0) - 8
+  if strdisplaywidth(keys) > room
+    let keys = strcharpart(keys, 0, room - 3) . '...'
+  endif
+  let &l:statusline = ' etc.  ' . substitute(keys, '%', '%%', 'g')
+  redraw
+
+  let [n, k] = [len(choice.changes), len(choice.skipped)]
+  let info = printf('%d line%s', n, n == 1 ? '' : 's') . (k ? printf(', %d skipped', k) : '')
+  if len(s:choices) > 1
+    let info .= printf('  [%d of %d]', s:at + 1, len(s:choices))
+  endif
+  if s:stored !=# ''
+    let info .= '  @' . s:stored
+  endif
+  let help = ''
+  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other'] : []) + ['  e edit', '  ? why']
+    if strdisplaywidth(info . help . h) <= get(v:, 'echospace', &columns - 14)
+      let help .= h
+    endif
+  endfor
+  echo info
+  echohl Comment | echon help | echohl None
+endfunc
+
+let &cpo = s:cpo_save
+unlet s:cpo_save
+
+" vim: set sw=2 et fdm=marker:

@@ -1,0 +1,134 @@
+*etc.txt*  You do the first one, Vim does the rest
+
+Author:  João Galego
+License: same terms as Vim itself, see |license|
+
+                                                *etc* *etc.vim*
+1. Introduction         |etc-intro|
+2. Usage                |etc-usage|
+3. The preview          |etc-preview|
+4. Fewer keys           |etc-golf|
+5. What it can learn    |etc-learn|
+6. Settings             |etc-settings|
+7. How it works         |etc-how|
+
+==============================================================================
+1. INTRODUCTION                                 *etc-intro*
+
+The |.| command repeats your last change, to the letter.  |g.| repeats what
+you meant by it.  Change one line: >
+
+        foo(a, b)               foo(ctx, b)
+        quux(first, second)
+          g(n + 1, m)
+<
+and `g.G` changes the first argument of the others.  What it finds is a macro,
+that you can keep in a register and use without this plugin.
+
+==============================================================================
+2. USAGE                                        *etc-usage*
+
+                                                *g.* *<Plug>(etc)*
+["x]g.{motion}          Do to the lines of {motion} what you just did to the
+                        line, or lines, that you edited last.  Those lines
+                        themselves are left out, and so are blank lines.
+                        Shows a preview first, see |etc-preview|.
+                        With a register the macro is stored in it.  It can be
+                        started from any column and ends in the next line, so
+                        that `99@x` works.
+
+{Visual}["x]g.          The same for the selected lines.
+
+                                                *g..* *<Plug>(etc-line)*
+["x][count]g..          The same for [count] lines.
+
+                        |.| repeats the program that was found, on the lines
+                        of the same motion from the cursor.  It does not look
+                        at your edits again and does not ask.
+
+                                                *:Etc*
+:[range]Etc[!] [x]      Like |g.| for the lines in [range], by default the
+                        paragraph the cursor is in.  With ! there is no
+                        preview.  With [x] the macro is stored in register x.
+
+==============================================================================
+3. THE PREVIEW                                  *etc-preview*
+
+The window shows the file as it would be.  Your buffer has not been changed,
+and if you say no there will be nothing in its undo history either.
+
+<CR>  y                 do it
+<Esc>  q                leave it
+<Tab>  <S-Tab>          the next, previous idea.  Programs that would do the
+                        same to your lines count as one idea.
+e                       edit the program, then look again
+?                       explain it, step by step
+"x                      store the macro in register x
+j k CTRL-D CTRL-U CTRL-F CTRL-B g G
+                        look around
+
+A line on which the program fails is skipped: like a macro, it stops at the
+first command that fails, but then the line is left as it was.
+
+Colours: *hl-EtcChange* what is new, *hl-EtcLearned* the lines it learned from,
+*hl-EtcSkipped* the lines it does not fit, *hl-EtcKeys* the program.
+
+==============================================================================
+4. FEWER KEYS                                   *etc-golf* *:Etc?*
+
+:Etc?                   Show the shortest way it can find to make the edit you
+                        just made, starting from the first non-blank of the
+                        line, and explain it.  It is the shortest found, not
+                        the shortest there is.
+
+==============================================================================
+5. WHAT IT CAN LEARN                            *etc-learn*
+
+An example is a line that you changed, or that became several lines.  It does
+not matter how: in one go or in ten, with a macro or with the arrow keys.
+Edited lines close to each other are examples of the same thing; two say more
+than one.  Older edits elsewhere are used when they fit and ignored when they
+do not.
+
+Looking back stops at a change that was made more than |g:etc_burst| seconds
+before the next one, that touched many lines at once, or that added new text.
+
+Programs are made of: motions; |text-objects|; inserting, changing, deleting,
+yanking and putting; |r|, |~|, |gU| and |gu|; |CTRL-A| and |CTRL-X|; copying
+with |i_CTRL-R|, also in another case or naming style; numbers that count along
+with the lines; and |:s|.
+
+It cannot learn from lines that were joined or deleted.
+
+With 'indentexpr' or 'cindent' a stored macro that adds lines may be indented
+twice.  What |g.| does itself is not affected.
+
+==============================================================================
+6. SETTINGS                                     *etc-settings*
+
+*g:etc_no_mappings*       When 1, do not map |g.| and |g..|.  They are also left
+                        alone when they, or the <Plug> mappings, are mapped
+                        already.
+*g:etc_timeout*           Longest time to search, in milliseconds, by default
+                        2000.  Most searches end well before that.
+*g:etc_burst*             Default 300, see |etc-learn|.
+*g:etc_progpath*          The Vim to search with.  Default |v:progpath|.
+
+==============================================================================
+7. HOW IT WORKS                                 *etc-how*
+
+|g.| writes the buffer and its undo history (|:wundo|) to a temporary directory
+that only you can read, and starts a second Vim, without your vimrc and
+plugins.  That one reads the undo history, steps back to before your edit, and
+searches for keys that lead from there to the text as it is now.
+
+The search uses Vim itself to find out what a command does, and every program
+is run from scratch on your examples before you see it.  A few of the lines
+you have not edited take part: a program that beeps on them is less likely to
+be what you meant, and programs that treat them alike are the same idea.
+
+The lines you get are the ones the program produced in that second Vim.  They
+are put in the buffer as one change.  CTRL-C interrupts the search.  The
+temporary files are deleted.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

@@ -1,0 +1,271 @@
+" etc.vim - you do the first one, Vim does the rest
+"
+" This is the part that runs in your Vim.  It does not watch you type: there
+" are no autocommands and no timers.  When asked, it hands a copy of the buffer
+" and its undo history to a child Vim (autoload/etc/engine.vim), shows what
+" comes back, and changes the lines you agree to.
+
+let s:cpo_save = &cpo
+set cpo&vim
+
+let s:engine = expand('<sfile>:p:h') . '/etc/engine.vim'
+let s:fresh = 0
+let s:register = ''
+let s:program = {}
+
+" g. and friends {{{1
+
+func! etc#start() abort
+  let s:fresh = 1
+  let s:register = v:register =~# '^\a$' ? v:register : ''
+  set operatorfunc=etc#operator
+  return 'g@'
+endfunc
+
+" The first time, work out what to do.  After that this is what . does.
+func! etc#operator(type) abort
+  let [first, last] = [line("'["), line("']")]
+  if s:fresh
+    let s:fresh = 0
+    call s:infer(first, last, s:register, 1)
+  elseif empty(s:program)
+    call s:complain('nothing to repeat')
+  else
+    call s:again(first, last)
+  endif
+endfunc
+
+" :Etc {{{1
+
+func! etc#command(first, last, range, bang, arg) abort
+  if a:arg ==# '?'
+    return s:golf()
+  elseif a:arg !=# '' && a:arg !~# '^\a$'
+    return s:complain('that is not a register: ' . a:arg)
+  endif
+  let [first, last] = [a:first, a:last]
+  if a:range == 0
+    let [first, last] = [line("'{"), line("'}")]
+  endif
+  call s:infer(first, last, a:arg, !a:bang)
+endfunc
+
+" What it does {{{1
+
+func! s:infer(first, last, register, preview) abort
+  if !&modifiable
+    return s:complain("'modifiable' is off")
+  elseif exists('*getcmdwintype') && getcmdwintype() !=# ''
+    return s:complain('not in the command-line window')
+  endif
+  let here = {'lines': getline(1, '$'), 'options': s:local_options(), 'first': a:first, 'last': a:last}
+  let r = s:ask(extend({'task': 'infer'}, here))
+  if has_key(r, 'error')
+    return s:complain(r.error)
+  endif
+  if empty(filter(copy(r.choices), '!empty(v:val.changes)'))
+    if a:register ==# ''
+      return s:complain('nothing left to do there')
+    endif
+    let choice = r.choices[0]
+  elseif a:preview
+    let choice = etc#preview#choose(r, {keys -> s:ask(extend({'task': 'apply', 'keys': keys, 'skip': r.learned}, here))})
+    if empty(choice)
+      redraw
+      return s:say('left alone')
+    endif
+  else
+    let choice = r.choices[0]
+  endif
+  if a:register !=# ''
+    call etc#store(choice, a:register)
+  endif
+  call s:perform(choice, a:register)
+endfunc
+
+func! s:again(first, last) abort
+  let r = s:ask({'task': 'apply', 'first': a:first, 'last': a:last, 'keys': s:program.keys})
+  if has_key(r, 'error')
+    return s:complain(r.error)
+  endif
+  call s:perform(extend(r.choices[0], {'steps': s:program.steps}), '')
+endfunc
+
+" The lines were computed by running the program on them.  Put them in, bottom
+" to top, as one change.
+func! s:perform(choice, register) abort
+  let s:program = {'keys': a:choice.keys, 'steps': a:choice.steps}
+  let changes = a:choice.changes
+  for [lnum, lines] in reverse(copy(changes))
+    call setline(lnum, lines[0])
+    if len(lines) > 1
+      call append(lnum, lines[1:])
+    endif
+  endfor
+  if !empty(changes)
+    let extra = 0
+    for [_, lines] in changes
+      let extra += len(lines) - 1
+    endfor
+    call setpos("'[", [0, changes[0][0], 1, 0])
+    call setpos("']", [0, changes[-1][0] + extra, 1, 0])
+    call cursor(changes[0][0], 1)
+    normal! ^
+  endif
+  let n = len(changes)
+  let skipped = len(a:choice.skipped)
+  redraw
+  call s:say(printf('%s  %d line%s%s%s', etc#keys#show(a:choice.keys), n, n == 1 ? '' : 's',
+        \ skipped ? printf(', %d skipped', skipped) : '',
+        \ a:register ==# '' ? '' : ', @' . tolower(a:register) . ' is yours'))
+endfunc
+
+" As a macro it must work from any column, and move on, so that 9@q works.
+func! etc#store(choice, register) abort
+  let keys = a:choice.keys
+  call setreg(a:register, (keys =~# '^[\^0$IASo:]' ? '' : '0') . keys . 'j', 'c')
+endfunc
+
+" :Etc? {{{1
+
+func! s:golf() abort
+  let r = s:ask({'task': 'golf', 'first': 1, 'last': 1})
+  if has_key(r, 'error')
+    return s:complain(r.error)
+  elseif empty(r.choices)
+    return s:complain('I see what you did, but not how')
+  endif
+  redraw
+  let best = r.choices[0]
+  echohl Comment | echo '  ' . s:first_line(r.before) | echo '  ' . s:first_line(r.after) | echohl None
+  echo ' '
+  echohl Statement | echo etc#keys#show(best.keys) | echohl None
+  echon printf('   %d keys, from the start of the line', strchars(best.keys))
+  echo ' '
+  for [keys, meaning] in etc#keys#explain(best.steps)
+    echohl Identifier | echo '  ' . keys . '   '
+    echohl None       | echon meaning
+  endfor
+  let others = r.choices[1:3]
+  if !empty(others)
+    echo ' '
+    echohl Comment
+    for c in others
+      echo printf('  or %s   %d', etc#keys#show(c.keys), strchars(c.keys))
+    endfor
+    echohl None
+  endif
+endfunc
+
+func! s:first_line(text) abort
+  let lines = split(a:text, "\n", 1)
+  return lines[0] . (len(lines) > 1 ? ' ...' : '')
+endfunc
+
+" The child {{{1
+
+let s:options = ['autoindent', 'expandtab', 'ignorecase', 'iskeyword', 'magic', 'matchpairs', 'nrformats',
+      \ 'quoteescape', 'shiftround', 'shiftwidth', 'smartcase', 'softtabstop', 'tabstop', 'tildeop']
+
+func! s:local_options() abort
+  let out = {}
+  for name in s:options
+    let out[name] = eval('&' . name)
+  endfor
+  return out
+endfunc
+
+func! s:ask(job) abort
+  if exists('+key') && !empty(&key)
+    return {'error': 'this file is encrypted, and I would have to write it to a temporary file'}
+  endif
+  let dir = tempname()
+  call mkdir(dir, 'p', 0700)
+  try
+    return s:child(a:job, dir)
+  finally
+    call delete(dir, 'rf')
+  endtry
+endfunc
+
+func! s:child(job, dir) abort
+  let job = extend({'text': a:dir . '/text', 'undo': a:dir . '/undo', 'skip': [], 'keys': '',
+        \ 'budget': get(g:, 'etc_timeout', 2000), 'burst': get(g:, 'etc_burst', 300)}, a:job)
+  if !has_key(job, 'options') | let job.options = s:local_options() | endif
+  call writefile(has_key(job, 'lines') ? remove(job, 'lines') : getline(1, '$'), job.text)
+  if job.task !=# 'apply'
+    exe 'silent wundo! ' . fnameescape(job.undo)
+    if !filereadable(job.undo)
+      return {'error': 'make an edit first, then ask me for more of the same'}
+    endif
+  endif
+  let [in, out] = [a:dir . '/in', a:dir . '/out']
+  call writefile([json_encode(job)], in)
+
+  let cmd = [get(g:, 'etc_progpath', v:progpath)] + (has('nvim') ? ['--headless'] : ['-v', '-X'])
+        \ + ['-N', '-u', 'NONE', '-i', 'NONE', '-n', '-es',
+        \ '--cmd', 'set encoding=' . &encoding,
+        \ '-c', 'source ' . fnameescape(s:engine),
+        \ '-c', printf('call etc#engine#main(%s, %s)', string(in), string(out)),
+        \ '-c', 'qa!']
+  if job.task !=# 'apply'
+    redraw
+    call s:say('looking, CTRL-C to stop')
+  endif
+  let error = s:wait(cmd, 3 * job.budget + 5000)
+  if error !=# ''
+    return {'error': error}
+  elseif !filereadable(out)
+    return {'error': 'the child Vim died: ' . cmd[0]}
+  endif
+  return json_decode(join(readfile(out), "\n"))
+endfunc
+
+" Run {cmd} to its end.  CTRL-C interrupts it.  Returns what went wrong.
+func! s:wait(cmd, ms) abort
+  if has('nvim')
+    let id = jobstart(a:cmd)
+    if id <= 0
+      return 'cannot start ' . a:cmd[0]
+    endif
+    let code = jobwait([id], a:ms)[0]
+    if code == -1 || code == -2
+      call jobstop(id)
+      return code == -1 ? 'timed out' : 'interrupted'
+    endif
+    return ''
+  endif
+  let job = job_start(a:cmd, {'in_io': 'null', 'out_io': 'null', 'err_io': 'null'})
+  let start = reltime()
+  try
+    while job_status(job) ==# 'run'
+      sleep 5m
+      if reltimefloat(reltime(start)) * 1000 > a:ms
+        call job_stop(job, 'kill')
+        return 'timed out'
+      endif
+    endwhile
+  catch /^Vim:Interrupt$/
+    call job_stop(job, 'kill')
+    return 'interrupted'
+  endtry
+  return job_status(job) ==# 'fail' ? 'cannot start ' . a:cmd[0] : ''
+endfunc
+
+" Talking {{{1
+
+func! s:say(text) abort
+  echo strcharpart('etc. ' . a:text, 0, &columns - 14)
+endfunc
+
+func! s:complain(text) abort
+  redraw
+  echohl WarningMsg
+  echomsg 'etc: ' . a:text
+  echohl None
+endfunc
+
+let &cpo = s:cpo_save
+unlet s:cpo_save
+
+" vim: set sw=2 et fdm=marker:

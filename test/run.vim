@@ -1,0 +1,252 @@
+" End to end: type keys into a real Vim, look at the buffer.   make test
+set nocompatible encoding=utf-8 nomodeline noswapfile hidden autoindent belloff=all undolevels=1000 viminfo= columns=100 lines=30
+exe 'set rtp^=' . fnameescape(expand('<sfile>:p:h:h'))
+runtime plugin/etc.vim
+
+let s:log = []
+let s:failed = 0
+
+func! Fresh(lines) abort
+  silent enew!
+  setlocal undolevels=-1
+  call setline(1, a:lines)
+  setlocal undolevels=1000
+  call cursor(1, 1)
+endfunc
+
+" Type {keys} as the user would; one undo step per call.
+func! Type(keys) abort
+  call feedkeys(a:keys, 'tx')
+  let &l:undolevels = &l:undolevels
+endfunc
+
+func! Is(what, got, want) abort
+  let ok = a:got ==# a:want
+  let s:failed += !ok
+  call add(s:log, (ok ? 'ok    ' : 'FAIL  ') . a:what)
+  if !ok
+    call add(s:log, '        got  ' . string(a:got))
+    call add(s:log, '        want ' . string(a:want))
+  endif
+endfunc
+
+func! Lines() abort
+  return getline(1, '$')
+endfunc
+
+func! Test_operator() abort
+  call Fresh(['apple', 'fig', 'kiwi', '', 'plum', 'pear'])
+  call Type("I\"\<Esc>A\"\<Esc>")
+  call Type("g.ip\<CR>")
+  call Is('g.ip finishes the paragraph', Lines(), ['"apple"', '"fig"', '"kiwi"', '', 'plum', 'pear'])
+  " in one go: a function puts back the . it found
+  call Fresh(['apple', 'fig', 'kiwi', '', 'plum', 'pear'])
+  call Type("I\"\<Esc>A\"\<Esc>")
+  call Type("g.ip\<CR>5G.")
+  call Is('. does it again elsewhere', Lines(), ['"apple"', '"fig"', '"kiwi"', '', '"plum"', '"pear"'])
+endfunc
+
+func! Test_count_and_visual() abort
+  call Fresh(['a = 1', 'b = 2', 'c = 3', 'd = 4', 'e = 5'])
+  call Type("A;\<Esc>")
+  call Type("j2g..\<CR>")
+  call Is('2g.. does two lines', Lines(), ['a = 1;', 'b = 2;', 'c = 3;', 'd = 4', 'e = 5'])
+  call Fresh(['a = 1', 'b = 2', 'c = 3', 'd = 4', 'e = 5'])
+  call Type("A;\<Esc>")
+  call Type("3GVjg.\<CR>")
+  call Is('visual g. does the selection', Lines(), ['a = 1;', 'b = 2', 'c = 3;', 'd = 4;', 'e = 5'])
+endfunc
+
+func! Test_one_undo() abort
+  call Fresh(['foo(a, b)', 'quux(first, second)', '  g(1, m)'])
+  call Type("f(lcwctx\<Esc>")
+  call Type("g.G\<CR>")
+  call Is('g.G changes the first argument', Lines(), ['foo(ctx, b)', 'quux(ctx, second)', '  g(ctx, m)'])
+  call Type('u')
+  call Is('one u takes it all back', Lines(), ['foo(ctx, b)', 'quux(first, second)', '  g(1, m)'])
+endfunc
+
+func! Test_several_steps() abort
+  call Fresh(['name', 'age', 'zip_code'])
+  call Type('yiw')
+  call Type("Iself.\<Esc>")
+  call Type("A = \<Esc>")
+  call Type('p')
+  call Type("g.G\<CR>")
+  call Is('an edit made in several steps', Lines(), ['self.name = name', 'self.age = age', 'self.zip_code = zip_code'])
+endfunc
+
+func! Test_cancel() abort
+  call Fresh(['apple', 'fig', 'kiwi'])
+  call Type("I- \<Esc>")
+  call setreg('0', 'zero') | call setreg('1', 'one') | call setreg('a', 'aaa') | let @/ = 'pattern'
+  call setpos("'m", [0, 2, 1, 0])
+  let before = [Lines(), undotree().seq_cur, undotree().seq_last, bufnr('%'), bufnr('#'), b:changedtick, len(getbufinfo())]
+  let regs = [@", @0, @1, @a, @/, getpos("'m")[1:2]]
+  call Type("g.G\<Esc>")
+  call Is('<Esc> leaves everything alone', [Lines(), undotree().seq_cur, undotree().seq_last, bufnr('%'), bufnr('#'), b:changedtick, len(getbufinfo())], before)
+  call Is('registers and marks are as they were', [@", @0, @1, @a, @/, getpos("'m")[1:2]], regs)
+  call Type("g.G\<CR>")
+  call Is('and also after <CR>', [@", @0, @1, @a, @/, getpos("'m")[1:2]], regs)
+endfunc
+
+func! Test_window() abort
+  call Fresh(map(range(1, 200), '"item " . v:val'))
+  setlocal number nowrap foldmethod=manual foldcolumn=2 laststatus=1 bufhidden=
+  20,30fold
+  call cursor(100, 3)
+  normal! zt
+  call Type("A;\<Esc>")
+  let state = 'string([winsaveview(), &l:number, &l:wrap, &l:foldcolumn, &l:foldenable, &laststatus, &l:bufhidden, &l:statusline, foldclosed(25), foldclosedend(25), winnr("$"), len(getmatches())])'
+  let before = eval(state)
+  call Type("g.10j?x\<Tab>\<S-Tab>\<Esc>")
+  call Is('the window is as it was, folds and all', eval(state), before)
+endfunc
+
+func! Test_shifted_marks() abort
+  call Fresh(['f(a)', '# no', 'g(b)', '# no', 'h(c)'])
+  call Type("f(a\<CR>\<Esc>")
+  call Type("3Gg.G\<CR>")
+  call Is('skipped lines stay where they belong', filter(Lines(), 'v:val =~# "#"'), ['# no', '# no'])
+endfunc
+
+func! Test_register() abort
+  call Fresh(['x = foo', 'yy = bar.baz', 'z = a + b', 'long = q'])
+  call Type("WWcwstr()\<Esc>P")
+  call Type("\"qg.G\<CR>")
+  let want = ['x = str(foo)', 'yy = str(bar.baz)', 'z = str(a + b)', 'long = str(q)']
+  call Is('"qg.G does it', Lines(), want)
+  call Fresh(['x = foo', 'yy = bar.baz', 'z = a + b', 'long = q'])
+  call Type('$9@q')
+  call Is('and 9@q does it without us', Lines(), want)
+endfunc
+
+func! Test_other_choice() abort
+  call Fresh(['wash', 'rinse', 'repeat'])
+  call Type("I1. \<Esc>")
+  call Type("g.G\<Tab>\<CR>")
+  call Is('<Tab> counts instead', Lines(), ['1. wash', '2. rinse', '3. repeat'])
+  call Fresh(['wash', 'rinse', 'repeat', 'dry'])
+  call Type("I1. \<Esc>")
+  call Type("jI2. \<Esc>")
+  call Type("g.G\<CR>")
+  call Is('two examples need no <Tab>', Lines(), ['1. wash', '2. rinse', '3. repeat', '4. dry'])
+endfunc
+
+func! Test_edit_program() abort
+  call Fresh(['apple', 'fig', 'kiwi'])
+  call Type("A;\<Esc>")
+  call Type("g.Ge\<C-u>A,<Esc>\<CR>\<CR>")
+  call Is('e edits the program', Lines(), ['apple;', 'fig,', 'kiwi,'])
+endfunc
+
+func! Test_more_lines() abort
+  call Fresh(['name', 'age'])
+  call Type("yiwIdef \<Esc>A(self):\<CR>    return self._\<C-r>0\<Esc>")
+  call Type("jg..\<CR>")
+  call Is('one line becomes two', Lines(), ['def name(self):', '    return self._name', 'def age(self):', '    return self._age'])
+endfunc
+
+func! Test_skips() abort
+  call Fresh(['f(a)', '// a comment', 'g(b)', '', 'h(c)'])
+  call Type("f(ci(x\<Esc>")
+  call Type("g.G\<CR>")
+  call Is('lines it does not fit are left alone', Lines(), ['f(x)', '// a comment', 'g(x)', '', 'h(x)'])
+endfunc
+
+func! Test_command() abort
+  call Fresh(['var a = 1', '  var b = 2', 'var c = 3'])
+  call Type("cwlet\<Esc>")
+  %Etc!
+  call Is(':%Etc! does not ask', Lines(), ['let a = 1', '  let b = 2', 'let c = 3'])
+  call Fresh(['var a = 1', 'var b = 2', '', 'var c = 3'])
+  call Type("cwlet\<Esc>")
+  Etc! w
+  call Is(':Etc does the paragraph', Lines(), ['let a = 1', 'let b = 2', '', 'var c = 3'])
+  call Type('4G@w')
+  call Is(':Etc w leaves a macro', Lines()[3], 'let c = 3')
+endfunc
+
+func! Test_golf() abort
+  call Fresh(['say("hello", 1)'])
+  call Type("f\"lxxxxxibye\<Esc>")
+  let out = execute('Etc?')
+  call Is(':Etc? finds ci"', out =~# "\nci\"bye<Esc> \\+7 keys", 1)
+  call Is('and says what it means', out =~# 'replace what is inside the "quotes" with "bye"', 1)
+endfunc
+
+func! Test_unrelated_edit() abort
+  call Fresh(['tpyo', '', '', '', '', 'red', 'green', 'blue'])
+  call Type('lxp')
+  call Type("6GA,\<Esc>")
+  call Type("g.G\<CR>")
+  call Is('an unrelated edit elsewhere does not confuse it', Lines()[5:], ['red,', 'green,', 'blue,'])
+endfunc
+
+func! Test_pasted_list() abort
+  call Fresh(['Colours:', '', 'end'])
+  call Type("2Gcc\<C-r>='red'\<CR>\<CR>green\<CR>blue\<CR>mauve\<Esc>")
+  call Type("2GI- \<Esc>")
+  call Type("g.3j\<CR>")
+  call Is('a list just typed in is not an example', Lines(), ['Colours:', '- red', '- green', '- blue', '- mauve', 'end'])
+endfunc
+
+func! Test_bulk_before() abort
+  call Fresh(['a:x', 'b:x', 'c:x'])
+  %s/x/y/
+  let &l:undolevels = &l:undolevels
+  call Type("1GA!\<Esc>")
+  call Type("g.G\<CR>")
+  call Is('nor does an earlier :%s', Lines(), ['a:y!', 'b:y!', 'c:y!'])
+endfunc
+
+func! Test_complaints() abort
+  call Fresh(['a', 'b'])
+  let out = execute('Etc!', '')
+  call Is('no edit, no guess', [Lines(), out =~# 'make an edit first'], [['a', 'b'], 1])
+  call Type('J')
+  let out = execute('%Etc!', '')
+  call Is('joins are beyond it, and it says so', [Lines(), out =~# 'not from joining'], [['a b'], 1])
+  call Fresh(['a', 'b'])
+  call Type("Ax\<Esc>")
+  setlocal nomodifiable
+  let out = execute('%Etc!', '')
+  call Is("'nomodifiable' is respected", [Lines(), out =~# 'modifiable'], [['ax', 'b'], 1])
+  setlocal modifiable
+endfunc
+
+func! Test_odd_text() abort
+  call Fresh(["tab\there", "another\tone", 'plain'])
+  call Type("0f\<Tab>r,")
+  call Type("g.G\<CR>")
+  call Is('tabs', Lines(), ['tab,here', 'another,one', 'plain'])
+  call Fresh(['café', 'thé', 'crème brûlée'])
+  call Type("I«\<Esc>A»\<Esc>")
+  call Type("g.G\<CR>")
+  call Is('multibyte text', Lines(), ['«café»', '«thé»', '«crème brûlée»'])
+endfunc
+
+func! Test_big_buffer() abort
+  call Fresh(map(range(1, 20000), '"key" . v:val . " = value" . v:val'))
+  call Type("WWC\"\<C-r>\"\"\<Esc>")
+  let t = reltime()
+  call Type("g.G\<CR>")
+  let ms = float2nr(reltimefloat(reltime(t)) * 1000)
+  call Is('20000 lines', [getline(1), getline(20000), line('$')], ['key1 = "value1"', 'key20000 = "value20000"', 20000])
+  call add(s:log, '        in ' . ms . ' ms')
+endfunc
+
+let s:tests = sort(map(filter(split(execute('function /^Test_'), "\n"), 'v:val =~# "Test_"'), 'matchstr(v:val, "Test_\\w\\+")'))
+let [s:i, s:n] = empty($ETC_SHARD) ? [0, 1] : map(split($ETC_SHARD, '/'), 'str2nr(v:val)')
+for s:k in range(len(s:tests))
+  if s:k % s:n != s:i | continue | endif
+  try
+    call call(s:tests[s:k], [])
+  catch
+    let s:failed += 1
+    call add(s:log, 'FAIL  ' . s:tests[s:k] . ': ' . v:exception . ' at ' . v:throwpoint)
+  endtry
+endfor
+call writefile(s:log, $ETC_OUT)
+if s:failed | cquit! | endif
+qa!
