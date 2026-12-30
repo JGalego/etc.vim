@@ -45,7 +45,7 @@ func! etc#preview#choose(result, Ask) abort
     return {}
   finally
     call s:leave()
-    unlet! s:lines s:from s:marks s:kept s:disputes
+    unlet! s:lines s:from s:marks s:kept s:disputes s:telling
   endtry
 endfunc
 
@@ -179,22 +179,42 @@ func! s:jump(lnums, by) abort
   endif
 endfunc
 
-" The lines on which the choices do not all agree.
+" The lines on which the choices do not all agree.  And of these the one that
+" tells most of them apart, as s:telling: its number, and what becomes of it
+" after each choice.
 func! s:disputed() abort
   if exists('s:disputes') | return s:disputes | endif
-  let [first, votes] = [{}, {}]
-  for choice in s:choices
-    for [lnum, new] in choice.changes
-      if !has_key(first, lnum)
-        let [first[lnum], votes[lnum]] = [new, 1]
-      elseif first[lnum] ==# new
-        let votes[lnum] += 1
-      endif
+  let [n, all] = [len(s:choices), {}]
+  for i in range(n)
+    for [lnum, new] in s:choices[i].changes
+      if !has_key(all, lnum) | let all[lnum] = repeat([0], n) | endif
+      let all[lnum][i] = new
     endfor
   endfor
-  let n = len(s:choices)
-  let s:disputes = sort(map(keys(filter(votes, 'v:val < n')), 'str2nr(v:val)'), 'n')
+  let s:disputes = sort(map(keys(filter(all, 'count(v:val, v:val[0]) < n')), 'str2nr(v:val)'), 'n')
+  let [s:telling, most] = [[0, []], 0]
+  for lnum in s:disputes[:499]
+    let kinds = len(s:kinds(all[lnum]))
+    if kinds > most
+      let [s:telling, most] = [[lnum, all[lnum]], kinds]
+    endif
+  endfor
   return s:disputes
+endfunc
+
+func! s:kinds(list) abort
+  let out = []
+  for x in a:list
+    if index(out, x) < 0 | call add(out, x) | endif
+  endfor
+  return out
+endfunc
+
+" The choices changed: {choices} it is, starting with the first.
+func! s:choose(choices, at) abort
+  let [s:choices, s:at, s:stored] = [a:choices, a:at, '']
+  unlet! s:disputes s:telling
+  call s:render()
 endfunc
 
 func! s:changed() abort
@@ -272,6 +292,8 @@ func! s:converse(Ask) abort
       endif
     elseif c ==? 'n'
       call s:jump(s:disputed(), c ==# 'n' ? 1 : -1)
+    elseif c ==# 's'
+      call s:settle(a:Ask)
     elseif c ==# '-'
       call s:drop()
     elseif c ==# 'j' || c ==# "\<Down>"
@@ -322,9 +344,32 @@ func! s:edit(Ask) abort
   let r = a:Ask({'task': 'apply', 'programs': [{'keys': keys, 'steps': [['', keys, '']]}], 'skip': s:skip(s:taught)})
   if s:refused(r) | return | endif
   call insert(s:choices, s:teach(r.choices, s:taught)[0], s:at)
-  let s:stored = ''
-  unlet! s:disputes
-  call s:render()
+  call s:choose(s:choices, s:at)
+endfunc
+
+" Which is right?  Ask that about the line where the answer says most.
+func! s:settle(Ask) abort
+  if empty(s:disputed()) | return | endif
+  let [lnum, outcomes] = s:telling
+  let kinds = s:kinds(outcomes)
+  call s:go(lnum)
+  call s:mark()
+  let text = ['line ' . lnum . ' should be', '']
+  for i in range(len(kinds))
+    let lines = type(kinds[i]) == type(0) ? ['(left alone)'] : kinds[i]
+    let text += map(copy(lines), '(v:key ? "   " : i + 1 . "  ") . v:val')
+  endfor
+  let c = s:popup(text + ['', 'c  something else'], 'which one?')
+  if c ==# 'c'
+    return s:correct(a:Ask)
+  elseif c !~# '^[1-9]$' || c > len(kinds)
+    return
+  endif
+  let right = kinds[c - 1]
+  if type(right) != type(0)
+    call add(s:result.examples, [s:lines[lnum - 1], join(right, "\n"), 0, lnum])
+  endif
+  call s:choose(filter(copy(s:choices), 'outcomes[v:key] ==# right'), 0)
 endfunc
 
 " The line under the cursor should be something else.  Think again with that as
@@ -346,12 +391,8 @@ func! s:correct(Ask) abort
   let r = a:Ask({'task': 'infer', 'examples': s:examples(taught), 'hints': s:result.hints, 'skip': s:skip(taught)})
   if s:refused(r) | return | endif
   let s:taught = taught
-  let s:choices = s:teach(r.choices, taught)
-  let s:at = 0
-  let s:stored = ''
   if has_key(s:dropped, lnum) | call remove(s:dropped, lnum) | endif
-  unlet! s:disputes
-  call s:render()
+  call s:choose(s:teach(r.choices, taught), 0)
 endfunc
 
 func! s:refused(r) abort
@@ -401,7 +442,13 @@ func! s:explain() abort
     let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
           \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
   endif
-  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', '"x     keep it as macro x']
+  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', 's      settle which idea is right', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', '"x     keep it as macro x']
+  call s:popup(text, 'any key to go back')
+endfunc
+
+" Show {text} above the prompt until a key is pressed.  Returns the key.
+func! s:popup(text, prompt) abort
+  let text = a:text
   let width = min([&columns - 4, max(map(copy(text), 'strdisplaywidth(v:val)'))])
   let row = &lines - &cmdheight - 1
   if has('nvim')
@@ -419,9 +466,10 @@ func! s:explain() abort
     echo join(text, "\n")
   endif
   redraw
-  echohl Comment | echo 'any key to go back' | echohl None
+  echohl Comment | echo a:prompt | echohl None
   try
-    call getchar()
+    let c = getchar()
+    return type(c) == type(0) ? nr2char(c) : c
   finally
     if has('nvim')
       call nvim_win_close(win, v:true)
@@ -446,14 +494,18 @@ func! s:prompt() abort
   let [n, d, k] = [len(s:kept), len(choice.changes) - len(s:kept), len(choice.skipped)]
   let info = printf('%d line%s', n, n == 1 ? '' : 's') . (d ? printf(', %d dropped', d) : '') . (k ? printf(', %d skipped', k) : '')
   if len(s:choices) > 1
-    let info .= printf('  [%d of %d]', s:at + 1, len(s:choices))
+    let info .= printf('  [%d of %d', s:at + 1, len(s:choices))
+    if !empty(s:disputed())
+      let info .= printf(', line %d %s', s:telling[0], len(s:kinds(s:telling[1])) == len(s:choices) ? 'settles it' : 'helps')
+    endif
+    let info .= ']'
   endif
   if s:stored !=# ''
     let info .= '  @' . s:stored
   endif
   let room = get(v:, 'echospace', &columns - 14) - strdisplaywidth(info . '  ? help')
   let help = ''
-  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  n differs'] : [])
+  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  s settle', '  n differs'] : [])
         \ + ['  - drop', '  c correct', '  e edit']
     if strdisplaywidth(help . h) <= room
       let help .= h

@@ -387,6 +387,29 @@ func! Test_differ() abort
   call Is('n goes where the ideas differ', [Lines()[0:2], Lines()[4], Lines()[3]], [['f(x)', 'g(x)', 'h(x)'], 'm(x)', 'k(d(e))'])
 endfunc
 
+func! Test_settle() abort
+  call Fresh(['wash', 'rinse', 'repeat', 'dry'])
+  call Type("I1. \<Esc>")
+  let out = execute('call Type("g.G\<Esc>")', '')
+  call Is('the prompt names the line to look at', out =~# '\[1 of \d, line 2 \%(settles it\|helps\)\]', 1)
+  call Type("g.Gs2\<CR>")
+  call Is('s picks the outcome that is right', Lines(), ['1. wash', '2. rinse', '3. repeat', '4. dry'])
+  call Type('u')
+  call Type("g.Gsx\<CR>")
+  call Is('any other key changes nothing', Lines(), ['1. wash', '1. rinse', '1. repeat', '1. dry'])
+  call Type('u')
+  call Type("g.Gsc\<C-u>7. rinse\<CR>\<Esc>\<Esc>")
+  call Is('c is something else', Lines(), ['1. wash', 'rinse', 'repeat', 'dry'])
+  call Fresh(['f(a)', 'g(b)', 'k(d(e))', 'm(f)'])
+  call Type("f(ci(x\<Esc>")
+  call Type("g.Gs2s1\<CR>")
+  call Is('it can be asked again', [Lines()[1], Lines()[3]], ['g(x)', 'm(x)'])
+  call Fresh(['a', 'a'])
+  call Type("A;\<Esc>")
+  call Type("g.Gs\<CR>")
+  call Is('and does nothing when there is nothing to settle', Lines(), ['a;', 'a;'])
+endfunc
+
 func! Test_correct() abort
   call Fresh(['wash', 'rinse', 'repeat', 'dry'])
   call Type("I1. \<Esc>")

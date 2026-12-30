@@ -128,6 +128,12 @@ and if you say no there will be nothing in its undo history either.
                                                 *etc_n* *etc_N*
 n  N                    go to the next, previous line where the ideas differ:
                         what they agree on is less likely to be wrong
+                                                *etc_s*
+s                       settle it.  When there is more than one idea, the
+                        prompt names the line on which they differ most: it
+                        settles it when no two ideas agree there, else it
+                        helps.  This key goes there and asks which outcome is
+                        right.  The ideas that got it wrong are dropped.
                                                 *etc_-*
 -                       leave the line under the cursor alone; press it again
                         to change your mind
