@@ -56,11 +56,12 @@ Now type `g.ip` ("do likewise, in this paragraph"). You see the file as it would
 | `]c` `[c` | next, previous change |
 | `n` `N` | next, previous line where its ideas differ |
 | `-` | leave this line alone |
+| `c` | correct this line, and learn from it |
 | `e` | edit the program, and look again |
 | `?` | explain the program |
 | `"q` | keep it as macro q |
 
-If one example is not enough to go by, edit a second line and ask again.
+If one example is not enough to go by, correct a line with `c`, or edit a second one and ask again.
 
 ## Usage
 
@@ -105,7 +106,7 @@ Until you ask, nothing runs: no autocommands, no timers, no key logging. Nothing
 
 > What if it guesses wrong?
 
-Press `<Tab>` for its other ideas. Or press `<Esc>`, edit a second line by hand, and ask again. On 25 chores it was not tuned on, the first guess was right 22 times after one example, and every time after two.
+Press `<Tab>` for its other ideas. Or go to a line that is wrong and correct it with `c`: that counts as a second example. On 25 chores it was not tuned on, the first guess was right 22 times after one example, and every time after two.
 
 > Does it get along with surround.vim and repeat.vim?
 

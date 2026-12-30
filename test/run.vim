@@ -281,6 +281,29 @@ func! Test_differ() abort
   call Is('n goes where the ideas differ', [Lines()[0:2], Lines()[4], Lines()[3]], [['f(x)', 'g(x)', 'h(x)'], 'm(x)', 'k(d(e))'])
 endfunc
 
+func! Test_correct() abort
+  call Fresh(['wash', 'rinse', 'repeat', 'dry'])
+  call Type("I1. \<Esc>")
+  call Type("g.Gjc\<C-u>2. rinse\<CR>\<CR>")
+  call Is('c corrects a line and learns from it', Lines(), ['1. wash', '2. rinse', '3. repeat', '4. dry'])
+  %Etc!
+  call Is('and remembers', Lines(), ['1. wash', '2. rinse', '3. repeat', '4. dry'])
+  call Type('u')
+  call Is('it is one change', Lines(), ['1. wash', 'rinse', 'repeat', 'dry'])
+  call Type("g.Gjc\<C-u>zzz\<CR>\<Esc>\<CR>")
+  call Is('nonsense is refused', Lines(), ['1. wash', '1. rinse', '1. repeat', '1. dry'])
+  call Fresh(['name', 'zip_code', 'first_name'])
+  call Type("yiwA:\<CR>  \<C-r>0\<Esc>")
+  call Type("g.Gjjc\<Esc>c\<C-u>  zipCode\<CR>\<Esc>")
+  call Is('<Esc> still leaves everything alone', Lines(), ['name:', '  name', 'zip_code', 'first_name'])
+  call Type("g.Gjjc\<C-u>  zipCode\<CR>\<CR>")
+  call Is('one line of many', Lines(), ['name:', '  name', 'zip_code:', '  zipCode', 'first_name:', '  firstName'])
+  call Fresh(['f(a)', 'g b', 'h(c)', 'k d'])
+  call Type("f(ci(x\<Esc>")
+  call Type("g.Gjc\<C-u>g x\<CR>\<CR>")
+  call Is('or one that did not fit', Lines()[:2], ['f(x)', 'g x', 'h(x)'])
+endfunc
+
 func! Test_golf() abort
   call Fresh(['say("hello", 1)'])
   call Type("f\"lxxxxxibye\<Esc>")

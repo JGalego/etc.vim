@@ -1803,6 +1803,7 @@ endfunc
 "   text    file with the buffer, undo: file with its undo history
 "   first, last, skip   lines to work on, lines in there to leave alone
 "   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...]
+"   examples, hints   for 'infer': what to learn from, instead of the undo file
 "   options that matter to motions, budget in ms, burst in seconds
 func! etc#engine#main(in, out) abort
   try
@@ -1823,7 +1824,9 @@ func! s:work(job) abort
   exe 'silent noautocmd edit ++ff=unix ++bad=keep ' . fnameescape(a:job.text)
   let now = getline(1, '$')
   let seen = []
-  if a:job.task !=# 'apply'
+  if has_key(a:job, 'examples')
+    let seen = [[a:job.examples, a:job.hints]]
+  elseif a:job.task !=# 'apply'
     exe 'silent rundo ' . fnameescape(a:job.undo)
     let seen = s:witness(now, a:job.burst)
     if type(seen) == type('')
@@ -1855,12 +1858,12 @@ func! s:work(job) abort
   " gets us nowhere.
   let best = {}
   for [pairs, hints] in seen
-    let lines = s:lines_of(pairs)
+    let lines = has_key(a:job, 'examples') ? a:job.skip : s:lines_of(pairs)
     let targets = s:targets(now, a:job.first, a:job.last, lines)
     if empty(targets) && pairs isnot seen[-1][0] | continue | endif
     let r = etc#engine#solve(pairs, targets, hints, opts)
     if empty(r.choices) | continue | endif
-    let r.learned = lines
+    call extend(r, {'learned': lines, 'examples': pairs, 'hints': hints})
     let top = r.choices[0]
     if empty(best) || top.score < best.choices[0].score
       let best = r

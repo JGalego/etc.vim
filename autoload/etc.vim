@@ -74,19 +74,19 @@ func! s:infer(first, last, register, preview) abort
     let r = s:ask(extend({'task': 'infer'}, here))
   else
     let r = s:ask(extend({'task': 'apply', 'programs': done.programs, 'skip': done.lines}, here))
-    let r.learned = done.learned
+    call extend(r, {'learned': done.learned, 'examples': done.examples, 'hints': done.hints})
   endif
   if has_key(r, 'error')
     return s:complain(r.error)
   endif
-  let skip = empty(done) ? r.learned : done.lines
+  let r.skip = empty(done) ? r.learned : done.lines
   if empty(filter(copy(r.choices), '!empty(v:val.changes)'))
     if a:register ==# ''
       return s:in_global() ? '' : s:complain('nothing left to do there')
     endif
     let choice = r.choices[0]
   elseif a:preview
-    let choice = etc#preview#choose(r, {keys -> s:ask(extend({'task': 'apply', 'programs': [{'keys': keys, 'steps': [['', keys, '']]}], 'skip': skip}, here))})
+    let choice = etc#preview#choose(r, {job -> s:ask(extend(job, here))})
     if empty(choice)
       redraw
       return s:say('left alone')
@@ -98,7 +98,8 @@ func! s:infer(first, last, register, preview) abort
     call etc#store(choice, a:register)
   endif
   let programs = map([choice] + filter(copy(r.choices), 'v:val.keys !=# choice.keys'), '{"keys": v:val.keys, "steps": v:val.steps}')
-  call s:perform(choice, a:register, {'programs': programs, 'learned': r.learned, 'lines': skip})
+  call s:perform(choice, a:register,
+        \ {'programs': programs, 'learned': r.learned, 'lines': r.skip, 'examples': r.examples, 'hints': r.hints})
 endfunc
 
 func! s:again(first, last) abort
@@ -107,7 +108,7 @@ func! s:again(first, last) abort
     return s:complain(r.error)
   endif
   let done = s:done()
-  call s:perform(r.choices[0], '', empty(done) ? {'programs': [s:program], 'learned': [], 'lines': []} : done)
+  call s:perform(r.choices[0], '', empty(done) ? {'programs': [s:program], 'learned': [], 'lines': [], 'examples': [], 'hints': []} : done)
 endfunc
 
 " What we did to this buffer, if that is the last thing that happened to it.
@@ -147,8 +148,9 @@ func! s:perform(choice, register, done) abort
       let new += range(lnum + extra, lnum + extra + len(lines) - 1)
       let extra += len(lines) - 1
     endfor
-    let b:etc_done = {'seq': undotree().seq_cur, 'programs': a:done.programs,
-          \ 'learned': etc#shift(a:done.learned, changes), 'lines': etc#shift(a:done.lines, changes) + new}
+    let b:etc_done = extend({'seq': undotree().seq_cur, 'learned': etc#shift(a:done.learned, changes),
+          \ 'lines': etc#shift(a:done.lines, changes) + new,
+          \ 'examples': map(copy(a:done.examples), 'v:val[:2] + etc#shift([v:val[3]], changes)')}, a:done, 'keep')
     call setpos("'[", [0, changes[0][0], 1, 0])
     call setpos("']", [0, changes[-1][0] + extra, 1, 0])
     call cursor(changes[0][0], 1)
@@ -235,7 +237,7 @@ func! s:child(job, dir) abort
         \ 'budget': get(g:, 'etc_timeout', 2000), 'burst': get(g:, 'etc_burst', 300)}, a:job)
   if !has_key(job, 'options') | let job.options = s:local_options() | endif
   call writefile(has_key(job, 'lines') ? remove(job, 'lines') : getline(1, '$'), job.text)
-  if job.task !=# 'apply'
+  if job.task !=# 'apply' && !has_key(job, 'examples')
     exe 'silent wundo! ' . fnameescape(job.undo)
     if !filereadable(job.undo)
       return {'error': 'make an edit first, then ask me for more of the same'}

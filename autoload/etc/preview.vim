@@ -18,10 +18,12 @@ let s:WINDOW = ['number', 'relativenumber', 'wrap', 'linebreak', 'breakindent', 
       \ 'cursorline', 'colorcolumn', 'signcolumn', 'foldcolumn', 'conceallevel', 'concealcursor']
 let s:BUFFER = ['tabstop', 'softtabstop', 'shiftwidth', 'expandtab', 'iskeyword', 'matchpairs']
 
-" Let the user pick one of {result}.choices.  {Retry} runs other keys on the
-" same lines.  Returns the choice, or {} for none.
-func! etc#preview#choose(result, Retry) abort
+" Let the user pick one of {result}.choices.  {Ask} puts another question about
+" the same lines to the child.  Returns the choice, or {} for none.
+func! etc#preview#choose(result, Ask) abort
   let s:lines = getline(1, '$')
+  let s:result = a:result
+  let s:taught = {}
   let s:learned = a:result.learned
   let s:choices = filter(copy(a:result.choices), '!empty(v:val.changes)')
   let s:at = 0
@@ -38,7 +40,7 @@ func! etc#preview#choose(result, Retry) abort
     call s:render()
     call winrestview(s:view)
     call s:show_change()
-    return s:converse(a:Retry)
+    return s:converse(a:Ask)
   catch /^Vim:Interrupt$/
     return {}
   finally
@@ -123,7 +125,8 @@ func! s:render() abort
       let s:marks[len(out)] = ['EtcSkipped']
     else
       for i in range(len(new))
-        let s:marks[len(out) + 1 + i] = ['EtcChange', i == 0 ? s:lines[lnum - 1] : '', new[i]]
+        let s:marks[len(out) + 1 + i] = has_key(s:taught, lnum) ? ['EtcLearned']
+              \ : ['EtcChange', i == 0 ? s:lines[lnum - 1] : '', new[i]]
       endfor
       let out += new
       let s:from += repeat([lnum], len(new))
@@ -234,13 +237,15 @@ endfunc
 
 " The conversation {{{1
 
-func! s:converse(Retry) abort
+func! s:converse(Ask) abort
   while 1
     call s:mark()
     call s:prompt()
     let c = getchar()
     let c = type(c) == type(0) ? nr2char(c) : c
     if c ==# "\<CR>" || c ==# 'y'
+      let s:result.choices = s:choices
+      let s:result.examples = s:examples(s:taught)
       return empty(s:kept) ? {} : extend({'changes': s:kept}, s:choices[s:at], 'keep')
     elseif c ==# "\<Esc>" || c ==# 'q' || c ==# "\<C-c>"
       return {}
@@ -249,7 +254,9 @@ func! s:converse(Retry) abort
     elseif c ==# "\<S-Tab>" || c ==# "\<C-p>"
       call s:turn(-1)
     elseif c ==# 'e'
-      call s:edit(a:Retry)
+      call s:edit(a:Ask)
+    elseif c ==# 'c'
+      call s:correct(a:Ask)
     elseif c ==# '?'
       call s:explain()
     elseif c ==# '"'
@@ -302,7 +309,7 @@ func! s:drop() abort
 endfunc
 
 " The program is only text.  Change it and see.
-func! s:edit(Retry) abort
+func! s:edit(Ask) abort
   redraw
   echohl EtcKeys
   let new = input('etc. ', etc#keys#show(s:choices[s:at].keys))
@@ -311,19 +318,68 @@ func! s:edit(Retry) abort
   if keys ==# '' || keys ==# s:choices[s:at].keys
     return
   endif
-  let r = a:Retry(keys)
-  if has_key(r, 'error') || empty(r.choices[0].changes)
-    redraw
-    echohl WarningMsg
-    echo 'etc: ' . get(r, 'error', 'that changes nothing') . ' '
-    echohl None
-    call getchar()
-    return
-  endif
-  call insert(s:choices, r.choices[0], s:at)
-  unlet! s:disputes
+  let r = a:Ask({'task': 'apply', 'programs': [{'keys': keys, 'steps': [['', keys, '']]}], 'skip': s:skip(s:taught)})
+  if s:refused(r) | return | endif
+  call insert(s:choices, s:teach(r.choices, s:taught)[0], s:at)
   let s:stored = ''
+  unlet! s:disputes
   call s:render()
+endfunc
+
+" The line under the cursor should be something else.  Think again with that as
+" one more example.
+func! s:correct(Ask) abort
+  let l = line('.')
+  let lnum = s:from[l - 1]
+  if index(s:result.skip, lnum) >= 0 | return | endif
+  redraw
+  echohl EtcKeys
+  let new = input('should be: ', getline(l))
+  echohl None
+  if new ==# '' || new ==# getline(l) | return | endif
+  let first = index(s:from, lnum) + 1
+  let lines = getline(first, first + count(s:from, lnum) - 1)
+  let lines[l - first] = new
+  let taught = copy(s:taught)
+  let taught[lnum] = lines
+  let r = a:Ask({'task': 'infer', 'examples': s:examples(taught), 'hints': s:result.hints, 'skip': s:skip(taught)})
+  if s:refused(r) | return | endif
+  let s:taught = taught
+  let s:choices = s:teach(r.choices, taught)
+  let s:at = 0
+  let s:stored = ''
+  if has_key(s:dropped, lnum) | call remove(s:dropped, lnum) | endif
+  unlet! s:disputes
+  call s:render()
+endfunc
+
+func! s:refused(r) abort
+  if !has_key(a:r, 'error') && !(empty(s:taught) && empty(a:r.choices[0].changes))
+    return 0
+  endif
+  redraw
+  echohl WarningMsg
+  echo 'etc: ' . get(a:r, 'error', 'that changes nothing') . ' '
+  echohl None
+  call getchar()
+  return 1
+endfunc
+
+" What is in {taught} was typed, not computed: put it with the changes.
+func! s:teach(choices, taught) abort
+  let given = map(items(a:taught), '[str2nr(v:val[0]), v:val[1]]')
+  for choice in a:choices
+    call sort(extend(choice.changes, given), {a, b -> a[0] - b[0]})
+  endfor
+  return a:choices
+endfunc
+
+func! s:skip(taught) abort
+  return s:result.skip + map(keys(a:taught), 'str2nr(v:val)')
+endfunc
+
+func! s:examples(taught) abort
+  return s:result.examples + map(items(a:taught), '[s:lines[v:val[0] - 1], join(v:val[1], "\n"), 0, str2nr(v:val[0])]')
 endfunc
 
 func! s:explain() abort
@@ -342,7 +398,7 @@ func! s:explain() abort
   endfor
   let text += ['', 'learned from line' . (len(s:learned) > 1 ? 's ' : ' ')
         \ . join(s:learned[:5], ', ') . (len(s:learned) > 6 ? ', ...' : '')]
-  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', '-      leave this line alone, or not', 'e      edit the program', '"x     keep it as macro x']
+  let text += ['', ']c [c  next, previous change', 'n N    next, previous line where the ideas differ', '-      leave this line alone, or not', 'c      correct this line, and learn from it', 'e      edit the program', '"x     keep it as macro x']
   let width = min([&columns - 4, max(map(copy(text), 'strdisplaywidth(v:val)'))])
   let row = &lines - &cmdheight - 1
   if has('nvim')
@@ -393,7 +449,7 @@ func! s:prompt() abort
     let info .= '  @' . s:stored
   endif
   let help = ''
-  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  n differs'] : []) + ['  - drop', '  e edit', '  ? help']
+  for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  n differs'] : []) + ['  - drop', '  c correct', '  e edit', '  ? help']
     if strdisplaywidth(info . help . h) <= get(v:, 'echospace', &columns - 14)
       let help .= h
     endif

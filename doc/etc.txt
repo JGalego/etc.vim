@@ -72,6 +72,9 @@ n  N                    go to the next, previous line where the ideas differ:
                                                 *etc_-*
 -                       leave the line under the cursor alone; press it again
                         to change your mind
+                                                *etc_c*
+c                       correct the line under the cursor.  It counts as one
+                        more example, and the ideas are worked out again.
 e                       edit the program, then look again
 ?                       explain it, step by step, and list these keys
 "x                      store the macro in register x
