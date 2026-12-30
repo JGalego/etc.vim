@@ -86,6 +86,28 @@ func! s:scenes.golf() abort
         \ 'say': ['The long way round', '', '29 keys. What is par?']}
 endfunc
 
+" Yale Bright Star Catalogue, 5th edition, Hoffleit and Warren 1991: name,
+" right ascension, declination, magnitude and colour, the brightest first.
+func! s:scenes.stars() abort
+  let lines = readfile('stars.csv')
+  call delete('build/stars.vim')
+  return {'syntax': 'vim', 'cursor': 1, 'file': 'build/stars.vim',
+        \ 'lines': lines, 'want': map(copy(lines), '"call Star(\"" . substitute(v:val, ",", "\", \"", "") . "\")"'),
+        \ 'say': ['Every star you can see, as text', 'You do the first one, Vim does the rest', 'Now it is a script. Run it']}
+endfunc
+
+" What stars left behind, brought to light.
+func! s:scenes.sky() abort
+  source build/stars.vim
+  set laststatus=0 showtabline=0
+  nmap <expr> <Space> <SID>announce(' ', "\<Cmd>lua Sky.play()\<CR>")
+  return {'syntax': 'OFF', 'cursor': 1, 'nonumber': 1, 'lines': [''], 'ok': {-> luaeval('Sky.lit') == 9096}, 'say': ['', '', '']}
+endfunc
+lua Sky = dofile('sky.lua')
+func! Star(name, data) abort
+  call luaeval('Sky.add(_A[1], _A[2])', [a:name, a:data])
+endfunc
+
 " Direction {{{1
 let s:now = {}
 

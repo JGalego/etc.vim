@@ -1,6 +1,6 @@
 <p align="center"><img src="banner.svg" alt="etc.vim: you do the first one, Vim does the rest" width="100%"></p>
 
-![etc.vim at work: one line is edited by hand, then g. does the same to the others](demo/demo.webp)
+![One line of a star catalogue is turned into code by hand, g. does the same to the other 9,095, and the script that this makes draws the night sky](demo/stars.webp)
 
 ## What is it
 
@@ -62,6 +62,8 @@ Now type `g.ip` ("do likewise, in this paragraph"). You see the file as it would
 If one example is not enough to go by, correct a line with `c`, or edit a second one and ask again.
 
 ## Usage
+
+![Four short edits: one line is changed by hand, then g. does the same to the others](demo/demo.webp)
 
 | Command | |
 | --- | --- |

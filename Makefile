@@ -29,11 +29,16 @@ bench-%:
 
 # One recording per scene, as frames: vhs would hold a whole film in memory.
 SCENES = init block basic golf
+STARS  = stars sky
 FPS    = 20
 LAYER  = -framerate $(FPS) -i build/$*/frame
 
-demo: $(SCENES:%=demo-%)
+demo: $(SCENES:%=demo-%) $(STARS:%=demo-%)
 	@$(MAKE) -s demo-join
+
+# draws what stars has made, five times slower than shown
+demo-sky: demo-stars
+demo-sky: FPS = 25
 
 demo-%:
 	@cd demo && mkdir -p build && rm -rf build/$* build/$*.log && vhs $*.tape >build/$*.out 2>&1; \
@@ -41,8 +46,9 @@ demo-%:
 	ffmpeg -v error -y $(LAYER)-text-%05d.png $(LAYER)-cursor-%05d.png \
 	  -lavfi overlay=format=rgb,pad=1200:720:-1:-1:0x1a1b26 -c:v ffv1 -pix_fmt bgr0 build/$*.mkv
 
-demo-join: join-demo
+demo-join: join-demo join-stars
 join-demo:  PARTS = $(SCENES)
+join-stars: PARTS = $(STARS)
 
 join-%:
 	@cd demo && printf "file '%s.mkv'\n" $(PARTS) >build/$*.list && \
