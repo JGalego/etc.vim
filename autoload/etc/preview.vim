@@ -123,13 +123,8 @@ func! s:render() abort
 
   " these have moved down by as many lines as were added above them
   for [group, lnums] in [['EtcLearned', s:learned], ['EtcSkipped', choice.skipped]]
-    let [extra, i] = [0, 0]
-    for l in sort(copy(lnums), 'n')
-      while i < len(choice.changes) && choice.changes[i][0] < l
-        let extra += len(choice.changes[i][1]) - 1
-        let i += 1
-      endwhile
-      let s:marks[l + extra] = [group]
+    for l in etc#shift(lnums, choice.changes)
+      let s:marks[l] = [group]
     endfor
   endfor
 
@@ -241,8 +236,7 @@ func! s:edit(Retry) abort
     call getchar()
     return
   endif
-  let mine = extend(r.choices[0], {'steps': [['', keys, '']]})
-  call insert(s:choices, mine, s:at)
+  call insert(s:choices, r.choices[0], s:at)
   let s:stored = ''
   call s:render()
 endfunc

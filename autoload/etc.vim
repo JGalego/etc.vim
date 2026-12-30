@@ -59,17 +59,24 @@ func! s:infer(first, last, register, preview) abort
     return s:complain('not in the command-line window')
   endif
   let here = {'lines': getline(1, '$'), 'options': s:local_options(), 'first': a:first, 'last': a:last}
-  let r = s:ask(extend({'task': 'infer'}, here))
+  let done = s:done()
+  if empty(done)
+    let r = s:ask(extend({'task': 'infer'}, here))
+  else
+    let r = s:ask(extend({'task': 'apply', 'programs': done.programs, 'skip': done.lines}, here))
+    let r.learned = done.learned
+  endif
   if has_key(r, 'error')
     return s:complain(r.error)
   endif
+  let skip = empty(done) ? r.learned : done.lines
   if empty(filter(copy(r.choices), '!empty(v:val.changes)'))
     if a:register ==# ''
       return s:complain('nothing left to do there')
     endif
     let choice = r.choices[0]
   elseif a:preview
-    let choice = etc#preview#choose(r, {keys -> s:ask(extend({'task': 'apply', 'keys': keys, 'skip': r.learned}, here))})
+    let choice = etc#preview#choose(r, {keys -> s:ask(extend({'task': 'apply', 'programs': [{'keys': keys, 'steps': [['', keys, '']]}], 'skip': skip}, here))})
     if empty(choice)
       redraw
       return s:say('left alone')
@@ -80,20 +87,41 @@ func! s:infer(first, last, register, preview) abort
   if a:register !=# ''
     call etc#store(choice, a:register)
   endif
-  call s:perform(choice, a:register)
+  let programs = map([choice] + filter(copy(r.choices), 'v:val.keys !=# choice.keys'), '{"keys": v:val.keys, "steps": v:val.steps}')
+  call s:perform(choice, a:register, {'programs': programs, 'learned': r.learned, 'lines': skip})
 endfunc
 
 func! s:again(first, last) abort
-  let r = s:ask({'task': 'apply', 'first': a:first, 'last': a:last, 'keys': s:program.keys})
+  let r = s:ask({'task': 'apply', 'first': a:first, 'last': a:last, 'programs': [s:program]})
   if has_key(r, 'error')
     return s:complain(r.error)
   endif
-  call s:perform(extend(r.choices[0], {'steps': s:program.steps}), '')
+  let done = s:done()
+  call s:perform(r.choices[0], '', empty(done) ? {'programs': [s:program], 'learned': [], 'lines': []} : done)
+endfunc
+
+" What we did to this buffer, if that is the last thing that happened to it.
+func! s:done() abort
+  let done = get(b:, 'etc_done', {})
+  return !empty(done) && done.seq == undotree().seq_cur ? done : {}
+endfunc
+
+" Where {lnums} are after {changes}.
+func! etc#shift(lnums, changes) abort
+  let [out, extra, i] = [[], 0, 0]
+  for l in sort(copy(a:lnums), 'n')
+    while i < len(a:changes) && a:changes[i][0] < l
+      let extra += len(a:changes[i][1]) - 1
+      let i += 1
+    endwhile
+    call add(out, l + extra)
+  endfor
+  return out
 endfunc
 
 " The lines were computed by running the program on them.  Put them in, bottom
 " to top, as one change.
-func! s:perform(choice, register) abort
+func! s:perform(choice, register, done) abort
   let s:program = {'keys': a:choice.keys, 'steps': a:choice.steps}
   let changes = a:choice.changes
   for [lnum, lines] in reverse(copy(changes))
@@ -104,9 +132,13 @@ func! s:perform(choice, register) abort
   endfor
   if !empty(changes)
     let extra = 0
-    for [_, lines] in changes
+    let new = []
+    for [lnum, lines] in changes
+      let new += range(lnum + extra, lnum + extra + len(lines) - 1)
       let extra += len(lines) - 1
     endfor
+    let b:etc_done = {'seq': undotree().seq_cur, 'programs': a:done.programs,
+          \ 'learned': etc#shift(a:done.learned, changes), 'lines': etc#shift(a:done.lines, changes) + new}
     call setpos("'[", [0, changes[0][0], 1, 0])
     call setpos("']", [0, changes[-1][0] + extra, 1, 0])
     call cursor(changes[0][0], 1)
@@ -189,7 +221,7 @@ func! s:ask(job) abort
 endfunc
 
 func! s:child(job, dir) abort
-  let job = extend({'text': a:dir . '/text', 'undo': a:dir . '/undo', 'skip': [], 'keys': '',
+  let job = extend({'text': a:dir . '/text', 'undo': a:dir . '/undo', 'skip': [],
         \ 'budget': get(g:, 'etc_timeout', 2000), 'burst': get(g:, 'etc_burst', 300)}, a:job)
   if !has_key(job, 'options') | let job.options = s:local_options() | endif
   call writefile(has_key(job, 'lines') ? remove(job, 'lines') : getline(1, '$'), job.text)

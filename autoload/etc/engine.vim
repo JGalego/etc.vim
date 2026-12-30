@@ -1802,7 +1802,7 @@ endfunc
 "   task    'infer', 'golf' or 'apply'
 "   text    file with the buffer, undo: file with its undo history
 "   first, last, skip   lines to work on, lines in there to leave alone
-"   keys    for 'apply': the program
+"   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...]
 "   options that matter to motions, budget in ms, burst in seconds
 func! etc#engine#main(in, out) abort
   try
@@ -1848,7 +1848,7 @@ func! s:work(job) abort
 
   let targets = s:targets(now, a:job.first, a:job.last, a:job.skip)
   if a:job.task ==# 'apply'
-    return {'choices': [extend(etc#engine#apply(a:job.keys, targets), {'keys': a:job.keys, 'steps': []})]}
+    return {'choices': map(copy(a:job.programs), 'extend(etc#engine#apply(v:val.keys, targets), v:val)')}
   endif
 
   " The most telling reading of history first.  Settle for less only if it

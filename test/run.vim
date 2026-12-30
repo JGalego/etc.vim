@@ -207,6 +207,28 @@ func! s:all(text, pattern) abort
   return out
 endfunc
 
+func! Test_ask_twice() abort
+  call Fresh(['x = a', 'y = b', 'z = c', 'v = d', 'w = e'])
+  call Type("A;\<Esc>")
+  2,3Etc!
+  %Etc!
+  let want = ['x = a;', 'y = b;', 'z = c;', 'v = d;', 'w = e;']
+  call Is('asking again does what is left and nothing twice', Lines(), want)
+  let out = execute('%Etc!')
+  call Is('until nothing is', [Lines(), out =~# 'nothing left'], [want, 1])
+  call Type("uu\<C-r>")
+  %Etc!
+  call Is('undo and redo do not change that', Lines(), want)
+  call Type("4GA!\<Esc>")
+  5Etc!
+  call Is('a new edit is a new example', Lines(), want[:2] + ['v = d;!', 'w = e;!'])
+  call Fresh(['a', 'b', 'c', 'd'])
+  call Type("A(\<CR>)\<Esc>")
+  3Etc!
+  %Etc!
+  call Is('also when there are more lines than before', Lines(), ['a(', ')', 'b(', ')', 'c(', ')', 'd(', ')'])
+endfunc
+
 func! Test_golf() abort
   call Fresh(['say("hello", 1)'])
   call Type("f\"lxxxxxibye\<Esc>")
