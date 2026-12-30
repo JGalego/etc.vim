@@ -16,7 +16,7 @@ There is nothing to record and nothing to plan ahead. The answer is a plain Vim 
 
 ## Install
 
-You need Vim with `+job` and `+persistent_undo`, or Neovim. Tested with Vim 9.1 and Neovim 0.9.5. There are no other dependencies.
+You need Vim 8.2 or later with `+job` and `+persistent_undo`, or Neovim 0.9.5 or later. There are no other dependencies.
 
 ```sh
 # Vim
