@@ -1,6 +1,4 @@
-<p align="center"><img src="banner.svg" alt="etc.vim: you do the first one, Vim does the rest" width="100%"></p>
-
-![One line of a star catalogue is turned into code by hand, g. does the same to the other 9,095, and the script that this makes draws the night sky](demo/stars.webp)
+<p align="center"><img src="banner.svg" alt="etc.vim: you do the first one, Vim does the rest" width="100%" align="top"><img src="demo/stars.webp" alt="One line of a star catalogue is turned into code by hand, g. does the same to the other 9,095, and the script that this makes draws the night sky" width="100%" align="top"><img src="footer.svg" alt="" width="100%" align="top"></p>
 
 ## What is it
 
