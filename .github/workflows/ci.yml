@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.neovim && 'neovim' || 'vim' }} ${{ matrix.version }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        neovim: [false]
+        version: [v8.2.5172, v9.0.2190, nightly]
+        include:
+          - {os: ubuntu-latest, neovim: true, version: v0.9.5}
+          - {os: ubuntu-latest, neovim: true, version: stable}
+          - {os: ubuntu-latest, neovim: true, version: nightly}
+          - {os: macos-latest, neovim: false, version: stable}
+          - {os: macos-latest, neovim: true, version: stable}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rhysd/action-setup-vim@v1
+        id: vim
+        with:
+          neovim: ${{ matrix.neovim }}
+          version: ${{ matrix.version }}
+      - run: make test VIM="${{ steps.vim.outputs.executable }} ${{ matrix.neovim && '--headless' || '' }}"
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: pipx install vim-vint && pipx inject vim-vint 'setuptools<81'
+      - run: make lint
