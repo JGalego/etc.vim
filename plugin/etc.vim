@@ -1,7 +1,7 @@
 " etc.vim - you do the first one, Vim does the rest
 " License: same as Vim, see :help license
 
-if exists('g:loaded_etc') || &compatible
+if exists('g:loaded_etc')
   finish
 endif
 let g:loaded_etc = 1
@@ -9,7 +9,15 @@ let g:loaded_etc = 1
 let s:cpo_save = &cpoptions
 set cpoptions&vim
 
-if !exists('*json_decode') || !exists('*reltimefloat') || !has('persistent_undo') || !(has('job') || has('nvim'))
+let s:missing = has('job') || has('nvim') ? [] : ['+job']
+let s:missing += has('persistent_undo') ? [] : ['+persistent_undo']
+let s:missing += exists('*json_decode') && exists('*reltimefloat') ? [] : ['a newer Vim']
+let s:missing += &compatible ? ["'nocompatible'"] : []
+if !empty(s:missing)
+  exe 'command! -bang -bar -range -nargs=? Etc echoerr' string('etc: this needs ' . join(s:missing, ' and '))
+  if !get(g:, 'etc_no_mappings', 0) && empty(maparg('g.', 'n'))
+    nnoremap g. :Etc<CR>
+  endif
   let &cpoptions = s:cpo_save
   finish
 endif

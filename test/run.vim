@@ -1,6 +1,7 @@
 " End to end: type keys into a real Vim, look at the buffer.   make test
 set nocompatible encoding=utf-8 nomodeline noswapfile hidden autoindent belloff=all undolevels=1000 viminfo= columns=100 lines=30
-exe 'set rtp^=' . fnameescape(expand('<sfile>:p:h:h'))
+let s:root = expand('<sfile>:p:h:h')
+exe 'set rtp^=' . fnameescape(s:root)
 runtime plugin/etc.vim
 
 let s:log = []
@@ -186,9 +187,8 @@ func! Test_cpoptions() abort
 endfunc
 
 func! Test_docs() abort
-  let root = globpath(&runtimepath, 'plugin/etc.vim', 0, 1)[0][: -len('/plugin/etc.vim') - 1]
-  let doc = readfile(root . '/doc/etc.txt')
-  let code = join(map(glob(root . '/plugin/*.vim', 0, 1) + glob(root . '/autoload/**/*.vim', 0, 1), 'join(readfile(v:val), "\n")'), "\n")
+  let doc = readfile(s:root . '/doc/etc.txt')
+  let code = join(map(glob(s:root . '/plugin/*.vim', 0, 1) + glob(s:root . '/autoload/**/*.vim', 0, 1), 'join(readfile(v:val), "\n")'), "\n")
   let tags = s:all(join(doc, "\n"), '\*\zs[^* \t\n|]\+\ze\*')
   let names = s:all(code, '<Plug>([^)]*)') + s:all(code, 'highlight default link \zs\w\+')
         \ + map(s:all(code, "get(g:, '\\zsetc_\\w\\+"), '"g:" . v:val')
@@ -241,6 +241,14 @@ func! Test_global() abort
   call Type("A(\<CR>)\<Esc>")
   g/\w/Etc!
   call Is('also when that adds lines', Lines(), ['a(', ')', 'b(', ')', '-', 'c(', ')'])
+endfunc
+
+func! Test_unsupported() abort
+  if has('nvim') | return | endif
+  let out = system(join(map([v:progpath, '-X', '-u', 'NONE', '-i', 'NONE', '-n', '-es', '--cmd', 'set rtp^=' . fnameescape(s:root),
+        \ '-c', 'set compatible', '-c', 'runtime plugin/etc.vim',
+        \ '-c', 'try | exe "Etc" | catch | let m = v:exception | endtry', '-c', 'verbose echo m maparg("g.", "n")', '-c', 'qa!'], 'shellescape(v:val)')))
+  call Is('says what is missing', out =~# "etc: this needs 'nocompatible'" && out =~# ':Etc', 1)
 endfunc
 
 func! Test_golf() abort
