@@ -70,8 +70,8 @@ j k CTRL-D CTRL-U CTRL-F CTRL-B g G
 A line on which the program fails is skipped: like a macro, it stops at the
 first command that fails, but then the line is left as it was.
 
-Colours: *hl-EtcChange* what is new, *hl-EtcLearned* the lines it learned from,
-*hl-EtcSkipped* the lines it does not fit, *hl-EtcKeys* the program.
+Colours: *hl-EtcChange* what is new, *hl-EtcLearned* the lines it learned
+from, *hl-EtcSkipped* the lines it does not fit, *hl-EtcKeys* the program.
 
 ==============================================================================
 4. FEWER KEYS                                   *etc-golf* *:Etc?*
@@ -95,8 +95,8 @@ before the next one, that touched many lines at once, or that added new text.
 
 Programs are made of: motions; |text-objects|; inserting, changing, deleting,
 yanking and putting; |r|, |~|, |gU| and |gu|; |CTRL-A| and |CTRL-X|; copying
-with |i_CTRL-R|, also in another case or naming style; numbers that count along
-with the lines; and |:s|.
+with |i_CTRL-R|, also in another case or naming style; numbers that count
+along with the lines; and |:s|.
 
 It cannot learn from lines that were joined or deleted.
 
@@ -106,9 +106,9 @@ twice.  What |g.| does itself is not affected.
 ==============================================================================
 6. SETTINGS                                     *etc-settings*
 
-*g:etc_no_mappings*       When 1, do not map |g.| and |g..|.  They are also left
-                        alone when they, or the <Plug> mappings, are mapped
-                        already.
+*g:etc_no_mappings*       When 1, do not map |g.| and |g..|.  They are also
+                        left alone when they, or the <Plug> mappings, are
+                        mapped already.
 *g:etc_timeout*           Longest time to search, in milliseconds, by default
                         2000.  Most searches end well before that.
 *g:etc_burst*             Default 300, see |etc-learn|.
@@ -117,10 +117,10 @@ twice.  What |g.| does itself is not affected.
 ==============================================================================
 7. HOW IT WORKS                                 *etc-how*
 
-|g.| writes the buffer and its undo history (|:wundo|) to a temporary directory
-that only you can read, and starts a second Vim, without your vimrc and
-plugins.  That one reads the undo history, steps back to before your edit, and
-searches for keys that lead from there to the text as it is now.
+|g.| writes the buffer and its undo history (|:wundo|) to a temporary
+directory that only you can read, and starts a second Vim, without your vimrc
+and plugins.  That one reads the undo history, steps back to before your edit,
+and searches for keys that lead from there to the text as it is now.
 
 The search uses Vim itself to find out what a command does, and every program
 is run from scratch on your examples before you see it.  A few of the lines

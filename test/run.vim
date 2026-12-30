@@ -185,6 +185,28 @@ func! Test_cpoptions() abort
   call Is("loads with any 'cpoptions'", eval(maps), before)
 endfunc
 
+func! Test_docs() abort
+  let root = globpath(&runtimepath, 'plugin/etc.vim', 0, 1)[0][: -len('/plugin/etc.vim') - 1]
+  let doc = readfile(root . '/doc/etc.txt')
+  let code = join(map(glob(root . '/plugin/*.vim', 0, 1) + glob(root . '/autoload/**/*.vim', 0, 1), 'join(readfile(v:val), "\n")'), "\n")
+  let tags = s:all(join(doc, "\n"), '\*\zs[^* \t\n|]\+\ze\*')
+  let names = s:all(code, '<Plug>([^)]*)') + s:all(code, 'highlight default link \zs\w\+')
+        \ + map(s:all(code, "get(g:, '\\zsetc_\\w\\+"), '"g:" . v:val')
+  call map(names, 'v:val =~# "^Etc" ? "hl-" . v:val : v:val')
+  call Is('every setting, mapping and colour has a help tag', filter(uniq(sort(names)), 'index(tags, v:val) < 0'), [])
+  let vim = readfile($VIMRUNTIME . '/doc/tags')
+  call map(vim, 'matchstr(v:val, "^[^\t]*")')
+  let links = uniq(sort(s:all(join(doc, "\n"), '|\zs[^| \t\n]\+\ze|')))
+  call Is('every link in the help leads somewhere', filter(links, 'index(tags, v:val) < 0 && index(vim, v:val) < 0'), [])
+  call Is('the help fits in 78 columns', filter(copy(doc), 'strdisplaywidth(v:val) > 78'), [])
+endfunc
+
+func! s:all(text, pattern) abort
+  let out = []
+  call substitute(a:text, a:pattern, '\=add(out, submatch(0))', 'g')
+  return out
+endfunc
+
 func! Test_golf() abort
   call Fresh(['say("hello", 1)'])
   call Type("f\"lxxxxxibye\<Esc>")
