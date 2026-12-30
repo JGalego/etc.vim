@@ -167,6 +167,24 @@ func! Test_command() abort
   call Is(':Etc w leaves a macro', Lines()[3], 'let c = 3')
 endfunc
 
+func! Test_cpoptions() abort
+  let maps = 'map(["n g.", "x g.", "n g.."], "maparg(v:val[2:], v:val[0])")'
+  let before = eval(maps)
+  nunmap g..
+  nunmap g.
+  xunmap g.
+  unlet g:loaded_etc
+  let save = &cpoptions
+  let &cpoptions .= 'C'
+  try
+    runtime plugin/etc.vim
+    call Is("'cpoptions' are left as they were", &cpoptions, save . 'C')
+  finally
+    let &cpoptions = save
+  endtry
+  call Is("loads with any 'cpoptions'", eval(maps), before)
+endfunc
+
 func! Test_golf() abort
   call Fresh(['say("hello", 1)'])
   call Type("f\"lxxxxxibye\<Esc>")
