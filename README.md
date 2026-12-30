@@ -76,23 +76,15 @@ If one example is not enough to go by, correct a line with `c`, or edit a second
 
 ## Setup
 
-None needed. If you must:
+None needed. To use another key:
 
 ```vim
-" use another key; g. is then left alone
 nmap <Leader>.  <Plug>(etc)
 nmap <Leader>.. <Plug>(etc-line)
 xmap <Leader>.  <Plug>(etc)
-
-" no keys at all
-let g:etc_no_mappings = 1
-
-" longest search, in milliseconds
-let g:etc_timeout = 2000
-
-" edits further apart than this, in seconds, are not one example
-let g:etc_burst = 300
 ```
+
+The rest is in `:help etc-settings`.
 
 ## How it works
 
