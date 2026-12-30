@@ -72,6 +72,7 @@ func! s:enter() abort
   elseif syntax !=# '' && syntax !=# 'OFF'
     exe 'setlocal syntax=' . syntax
   endif
+  let &l:statusline = ' etc.'
   call setline(1, s:lines)
   " signs we do not have must not make the text jump
   if exists('+signcolumn') && s:textoff() < off
