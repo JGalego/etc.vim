@@ -1,18 +1,13 @@
--- Draws the stars that the first scene made: Orion, the whole sky, a logo.
+-- Draws the stars that the scene before made: Orion, then the whole sky.
 -- Every cell is a pixel, straight to the terminal: a glyph per colour is too slow.
-local M = { stars = {}, slow = 5 } -- see the Makefile
+local M = { stars = {}, length = 12.5, slow = 5 } -- see the Makefile
 local floor, max, min, exp, sin, cos, pi = math.floor, math.max, math.min, math.exp, math.sin, math.cos, math.pi
 
 local function rgb(hex)
   return { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255 }
 end
-local back, ink, gold, pale = rgb('1a1b26'), rgb('8f9bd0'), rgb('ffc777'), rgb('ffffff')
+local back, ink, gold = rgb('1a1b26'), rgb('8f9bd0'), rgb('ffc777')
 local tint = { O = rgb('7aa2ff'), B = rgb('8ab4ff'), A = rgb('c9d9ff'), F = rgb('fffaf0'), G = rgb('ffe39a'), K = rgb('ffb060'), M = rgb('ff6a5e') }
-local logo = {
-  { 'ff757f', '        ##' }, { 'ff966c', '        ##' }, { 'ffc777', ' ####  ######  #####' },
-  { 'c3e88d', '##  ##  ##    ##' }, { '4fd6be', '######  ##    ##' },
-  { '65bcff', '##      ##    ##     ##' }, { 'c099ff', ' #####   ###   ##### ##' },
-}
 local orion = { 'Betelgeuse', 'Bellatrix', 'Mintaka', 'Alnilam', 'Alnitak', 'Betelgeuse', false, 'Alnitak', 'Saiph', 'Rigel', 'Mintaka' }
 local named = { Sirius = 1, Betelgeuse = 1, Rigel = 1, Aldebaran = 1 }
 local font = {
@@ -37,25 +32,8 @@ end
 
 function M.play()
   local W, H, n = vim.o.columns, vim.o.lines, #M.stars
-  local unit = floor(W * .8 / 23)
-  local left, top = floor((W - 23 * unit) / 2), floor((H - 7 * unit) / 2) - 6
   local tty = assert(io.open(vim.env.TTY, 'w'))
   assert(tty:write('\27[?25l'))
-
-  -- every star has a place in the logo
-  local places = {}
-  for y, row in ipairs(logo) do
-    for x = 1, #row[2] do
-      for i = 0, row[2]:sub(x, x) == '#' and unit * unit - 1 or -1 do
-        table.insert(places, { left + (x - 1) * unit + i % unit, top + (y - 1) * unit + floor(i / unit), rgb(row[1]) })
-      end
-    end
-  end
-  math.randomseed(7)
-  for i = #places, 2, -1 do
-    local j = math.random(i)
-    places[i], places[j] = places[j], places[i]
-  end
 
   local R, G, B = {}, {}, {}
   local function add(x, y, c, a)
@@ -103,64 +81,43 @@ function M.play()
     for i = 0, W * H - 1 do R[i], G[i], B[i] = 0, 0, 0 end
     local lit = min(n, floor(n ^ smooth(t, .1, 3) + .5))
     local away = 2.6 * smooth(t, 4.4, 7)
-    local turn = 1.55 + 4.6 * smooth(t, 4.6, 10)
+    local spin = max(0, t - 4.6)
+    local turn = 1.55 + .85 * (spin < 1.5 and spin * spin / 3 or spin - .75)
     local tilt = -.02 + .37 * smooth(t, 4.6, 7)
-    local fall, fly = smooth(t, 8.3, 9.2), smooth(t, 9.1, 10.7)
     local ct, st, cp, sp = cos(turn), sin(turn), cos(tilt), sin(tilt)
     local F = W * (.76 - .12 * smooth(t, 4.4, 7))
 
     local function project(s)
       local a, b = s[1] * ct + s[2] * st, s[1] * st - s[2] * ct
-      local f, u = (a * cp + s[3] * sp) * (1 - fall), (s[3] * cp - a * sp) * (1 - fall)
-      return W / 2 + b * (1 - fall) / (f + away) * F, H / 2 - u / (f + away) * F, f + away, f
+      local f, u = a * cp + s[3] * sp, s[3] * cp - a * sp
+      return W / 2 + b / (f + away) * F, H / 2 - u / (f + away) * F, f + away, f
     end
 
-    if fly == 0 then
-      for i = 1, lit do
-        local s = M.stars[i]
-        local x, y, z, f = project(s)
-        if z > .04 and x > -9 and y > -9 and x < W + 9 and y < H + 9 then
-          local near = smooth(away, .8, 2)
-          local a = s.light * (1 - near) + near * (.3 + s.light) * max(0, .3 - 1.6 * f)
-          a = a * (1 + 1.5 * fall)
-          if t < 3.2 then a = a * (1 + 3 * exp(-(lit - i) / lit * 9) * (1 - smooth(t, 2.6, 3.2))) end
-          if s.light > 1.05 and fall < .5 then
-            glow(x, y, s.tint, a * (.85 + .15 * sin(t * 9 + i * 2.4)), min(1.7, .45 + .4 * s.light) * (1 - .35 * near), floor(s.light * 3 * (1 - near)))
-          else
-            add(floor(x), floor(y), s.tint, a)
-          end
+    for i = 1, lit do
+      local s = M.stars[i]
+      local x, y, z, f = project(s)
+      if z > .04 and x > -9 and y > -9 and x < W + 9 and y < H + 9 then
+        local near = smooth(away, .8, 2)
+        local a = s.light * (1 - near) + near * (.3 + s.light) * max(0, .3 - 1.6 * f)
+        if t < 3.2 then a = a * (1 + 3 * exp(-(lit - i) / lit * 9) * (1 - smooth(t, 2.6, 3.2))) end
+        if s.light > 1.05 then
+          glow(x, y, s.tint, a * (.85 + .15 * sin(t * 9 + i * 2.4)), min(1.7, .45 + .4 * s.light) * (1 - .35 * near), floor(s.light * 3 * (1 - near)))
+        else
+          add(floor(x), floor(y), s.tint, a)
         end
       end
-    else
-      for i = 1, max(n, #places) do
-        local s, p = M.stars[(i - 1) % n + 1], places[(i - 1) % #places + 1]
-        local own = max(0, min(1, (t - 9.1 - .5 * (i * .618 % 1)) / 1.1))
-        local e = 1 - (1 - own) ^ 3
-        local w = (1 - e) * 2.6
-        local dx, dy, k = p[1] - W / 2, p[2] - H / 2, smooth(own, .3, .9)
-        local c = { s.tint[1] * (1 - k) + p[3][1] * k, s.tint[2] * (1 - k) + p[3][2] * k, s.tint[3] * (1 - k) + p[3][3] * k }
-        add(floor(W / 2 + (dx * cos(w) - dy * sin(w)) * e + .5), floor(H / 2 + (dy * cos(w) + dx * sin(w)) * e + .5), c, 1.1)
-      end
     end
-    local flash = smooth(t, 8.7, 9.15) * (1 - smooth(t, 9.15, 9.7))
-    if flash > 0 then glow(W / 2, H / 2, pale, 4 * flash, 2 + 9 * flash, floor(70 * flash)) end
 
-    local lines = smooth(t, 3, 3.5) * (1 - smooth(t, 4.5, 5))
+    -- Orion, and again when it comes round
+    local lines = smooth(t, 3, 3.5) * (1 - smooth(t, 4.5, 5)) + 2.5 * smooth(t, 7, 7.5)
     for i = 2, lines > 0 and #orion or 0 do
       local a, b = M.stars[orion[i - 1]], M.stars[orion[i]]
       if a and b then
-        local x1, y1 = project(a)
-        local x2, y2 = project(b)
-        local long = ((x2 - x1) ^ 2 + (y2 - y1) ^ 2) ^ .5
+        local x1, y1, _, f1 = project(a)
+        local x2, y2, _, f2 = project(b)
+        local long = away > 1 and max(f1, f2) > -.2 and 0 or ((x2 - x1) ^ 2 + (y2 - y1) ^ 2) ^ .5
         for d = 3, long - 3 do soft(x1 + (x2 - x1) * d / long, y1 + (y2 - y1) * d / long, ink, .45 * lines) end
       end
-    end
-
-    -- the logo is solid in the end, and a gleam runs over it
-    local solid = smooth(t, 10.3, 10.7)
-    for _, p in ipairs(solid > 0 and places or {}) do
-      local gleam = .7 * exp(-((p[1] + p[2] * .6 - left - (t - 10.9) * 330) / 7) ^ 2)
-      paint(p[2] * W + p[1], { p[3][1] + gleam, p[3][2] + gleam, p[3][3] + gleam }, solid)
     end
 
     if away < .5 then
@@ -173,8 +130,8 @@ function M.play()
       end
     end
     local count = tostring(lit):reverse():gsub('(%d%d%d)(%d)', '%1,%2'):reverse()
-    say(6, H - 11, count .. (lit == 1 and ' STAR' or ' STARS'), gold, 1 - smooth(t, 8.3, 9))
-    say(floor(W / 2 - 43), top + 7 * unit + 12, '9,096 STARS. ONE EDIT.', gold, smooth(t, 10.8, 11.3))
+    say(6, H - 19, count .. (lit == 1 and ' STAR' or ' STARS'), gold, 1)
+    say(6, H - 11, 'ONE EDIT', gold, smooth(t, 8, 8.5))
 
     local out, pen = {}, nil
     local function color(i)
@@ -203,8 +160,8 @@ function M.play()
   timer:start(0, 200, vim.schedule_wrap(function()
     if M.lit then return end
     local t = (vim.loop.hrtime() - start) / 1e9 / M.slow
-    draw(min(t, 11.9))
-    if t > 11.9 then
+    draw(min(t, M.length))
+    if t > M.length then
       timer:close()
       M.lit = n
     end

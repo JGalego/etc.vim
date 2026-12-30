@@ -1,4 +1,4 @@
-<p align="center"><img src="banner.svg" alt="etc.vim: you do the first one, Vim does the rest" width="100%" align="top"><img src="demo/stars.webp" alt="One line of a star catalogue is turned into code by hand, g. does the same to the other 9,095, and the script that this makes draws the night sky" width="100%" align="top"><img src="footer.svg" alt="" width="100%" align="top"></p>
+<p align="center"><img src="banner.svg" alt="etc.vim: you do the first one, Vim does the rest" width="100%" align="top"><img src="demo/demo.webp" alt="Edits made by hand on one line, which g. repeats on the others. The last one turns a catalogue of 9,096 stars into a script that draws the night sky" width="100%" align="top"><img src="footer.svg" alt="" width="100%" align="top"></p>
 
 ## What is it
 
@@ -60,8 +60,6 @@ Now type `g.ip` ("do likewise, in this paragraph"). You see the file as it would
 If one example is not enough to go by, correct a line with `c`, or edit a second one and ask again.
 
 ## Usage
-
-![Four short edits: one line is changed by hand, then g. does the same to the others](demo/demo.webp)
 
 | Command | |
 | --- | --- |

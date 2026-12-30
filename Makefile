@@ -4,7 +4,7 @@
 #   make test VIM="nvim --headless"
 #   make bench           how often is the first guess right?
 #   make lint            needs vint
-#   make demo            record the films in demo/; needs vhs, ffmpeg and Neovim
+#   make demo            record demo/demo.webp; needs vhs, ffmpeg and Neovim
 
 # Vim reads $VIM as well and would look for its files there.
 unexport VIM
@@ -28,12 +28,11 @@ bench-%:
 	rm -f $(OUT).$*
 
 # One recording per scene, as frames: vhs would hold a whole film in memory.
-SCENES = init block basic golf
-STARS  = stars sky
+SCENES = init block basic golf stars sky
 FPS    = 20
 LAYER  = -framerate $(FPS) -i build/$*/frame
 
-demo: $(SCENES:%=demo-%) $(STARS:%=demo-%)
+demo: $(SCENES:%=demo-%)
 	@$(MAKE) -s demo-join
 
 # draws what stars has made, five times slower than shown
@@ -46,13 +45,8 @@ demo-%:
 	ffmpeg -v error -y $(LAYER)-text-%05d.png $(LAYER)-cursor-%05d.png \
 	  -lavfi overlay=format=rgb,pad=1200:720:-1:-1:0x1a1b26 -c:v ffv1 -pix_fmt bgr0 build/$*.mkv
 
-demo-join: join-demo join-stars
-join-demo:  PARTS = $(SCENES)
-join-stars: PARTS = $(STARS)
-
-join-%:
-	@cd demo && printf "file '%s.mkv'\n" $(PARTS) >build/$*.list && \
-	ffmpeg -v error -y -f concat -i build/$*.list -vf tpad=stop_mode=clone:stop_duration=2.5 \
-	  -c:v libwebp_anim -lossless 1 -loop 0 $*.webp
+demo-join:
+	@cd demo && printf "file '%s.mkv'\n" $(SCENES) >build/list && \
+	ffmpeg -v error -y -f concat -i build/list -c:v libwebp_anim -lossless 1 -loop 0 demo.webp
 
 .PHONY: test lint bench demo demo-join

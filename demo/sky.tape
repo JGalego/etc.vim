@@ -11,7 +11,7 @@ Sleep 1500ms
 Show
 
 Type " "
-Sleep 62s
+Sleep 64s
 
 Hide
 Type ":Scene end"
