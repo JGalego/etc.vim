@@ -1,7 +1,7 @@
 " etc.vim - showing keys, and saying what they do
 
-let s:cpo_save = &cpo
-set cpo&vim
+let s:cpo_save = &cpoptions
+set cpoptions&vim
 
 let s:NAMES = {"\<Esc>": '<Esc>', "\<CR>": '<CR>', "\<Tab>": '<Tab>', "\<C-v>": '<C-V>', "\x7f": '<Del>'}
 
@@ -115,7 +115,7 @@ func! etc#keys#explain(steps) abort
   return map(range(len(shown)), {_, i -> [shown[i] . repeat(' ', max([0, width - strdisplaywidth(shown[i])])), s:meaning(a:steps[i])]})
 endfunc
 
-let &cpo = s:cpo_save
+let &cpoptions = s:cpo_save
 unlet s:cpo_save
 
 " vim: set sw=2 et:

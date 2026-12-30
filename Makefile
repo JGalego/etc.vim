@@ -1,8 +1,9 @@
-# etc.vim: tests, benchmark and demo.  None is needed to use the plugin.
+# etc.vim: tests, lint, benchmark and demo.  None is needed to use the plugin.
 #
 #   make test            in Vim
 #   make test VIM="nvim --headless"
 #   make bench           how often is the first guess right?
+#   make lint            needs vint
 #   make demo            record demo/demo.gif; needs vhs, ffmpeg and Neovim
 
 VIM   = vim
@@ -13,6 +14,9 @@ SETS  = corpus second heldout
 test:
 	@ETC_OUT=$(OUT).test $(VIM) $(FLAGS) -S test/run.vim </dev/null >/dev/null 2>&1; \
 	s=$$?; cat $(OUT).test; rm -f $(OUT).test; exit $$s
+
+lint:
+	@vint --style-problem plugin autoload
 
 bench: $(SETS:%=bench-%)
 
@@ -37,4 +41,4 @@ demo-%:
 	@mkdir -p demo/build; cd demo && touch build/$*.start && vhs $*.tape >build/$*.out 2>&1 && \
 	cat build/$*.log && test build/$*.log -nt build/$*.start && grep -q '^ok' build/$*.log
 
-.PHONY: test bench demo demo-join
+.PHONY: test lint bench demo demo-join

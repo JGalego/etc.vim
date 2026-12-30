@@ -25,8 +25,8 @@
 "
 " Costs are in half keystrokes.
 
-let s:cpo_save = &cpo
-set cpo&vim
+let s:cpo_save = &cpoptions
+set cpoptions&vim
 
 let s:FAR = 9999
 
@@ -2007,7 +2007,7 @@ func! s:common(a, b, end) abort
   return lo
 endfunc
 
-let &cpo = s:cpo_save
+let &cpoptions = s:cpo_save
 unlet s:cpo_save
 
 " vim: set sw=2 et fdm=marker:

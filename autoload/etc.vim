@@ -5,8 +5,8 @@
 " and its undo history to a child Vim (autoload/etc/engine.vim), shows what
 " comes back, and changes the lines you agree to.
 
-let s:cpo_save = &cpo
-set cpo&vim
+let s:cpo_save = &cpoptions
+set cpoptions&vim
 
 let s:engine = expand('<sfile>:p:h') . '/etc/engine.vim'
 let s:fresh = 0
@@ -265,7 +265,7 @@ func! s:complain(text) abort
   echohl None
 endfunc
 
-let &cpo = s:cpo_save
+let &cpoptions = s:cpo_save
 unlet s:cpo_save
 
 " vim: set sw=2 et fdm=marker:
