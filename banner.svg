@@ -1,21 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 430">
   <title>etc. You do the first one, Vim does the rest.</title>
   <style>
-    .row { animation: row .45s cubic-bezier(.2, 1.5, .4, 1) backwards }
-    .you { animation: row 1.1s steps(4) .7s backwards }
-    .cur { animation: cur 2.1s steps(1), row 1.1s steps(4) .7s backwards }
-    .key { animation: key .25s cubic-bezier(.2, 1.8, .4, 1) 2.1s backwards; transform-box: fill-box; transform-origin: center }
-    .c1  { animation: type 1.2s steps(21) .7s backwards }
-    .c2  { animation: type .45s steps(18) 2.45s backwards }
+    .row, .you, .cur, .key, .c1, .c2, .glow { animation: 12s linear infinite backwards }
+    .row { animation-name: row }
+    .you { animation-name: you; animation-delay: .7s }
+    .cur { animation-name: you, cur; animation-delay: .7s, .3s }
+    .key { animation-name: key; animation-delay: 2.1s; transform-box: fill-box; transform-origin: center }
+    .c1 { animation-name: c1; animation-delay: .7s }
+    .c2 { animation-name: c2; animation-delay: 2.45s }
     .c1, .c2 { transform-box: fill-box; transform-origin: right }
-    .glow { animation: glow 1.2s ease-out 2.9s backwards }
-    .dot { animation: dot 1.2s steps(1) 4s infinite }
+    .glow { animation-name: glow; animation-delay: 2.9s }
+    .dot { animation: dot 1.2s steps(1) infinite }
     text { font: 30px ui-monospace, SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace }
-    @keyframes row { from { fill: #3b4261; transform: translateX(var(--x)) } }
-    @keyframes cur { from { opacity: 1 } }
-    @keyframes key { from { opacity: 0; transform: scale(.4) } }
-    @keyframes type { from { opacity: 1; transform: scaleX(1) } to { opacity: 1; transform: scaleX(0) } }
-    @keyframes glow { from { opacity: 0 } }
+    @keyframes row {
+      0% { fill: #3b4261; transform: translateX(var(--x)); animation-timing-function: cubic-bezier(.2, 1.5, .4, 1) }
+      3.75%, 79% { fill: var(--c); transform: none }
+      82%, 100% { fill: #3b4261; transform: translateX(var(--x)) }
+    }
+    @keyframes you {
+      0% { fill: #3b4261; transform: translateX(var(--x)); animation-timing-function: steps(4) }
+      9.2%, 93.3% { fill: var(--c); transform: none }
+      96.2%, 100% { fill: #3b4261; transform: translateX(var(--x)) }
+    }
+    @keyframes cur { 0%, 15% { opacity: 1; fill: #fff } 15.1%, 100% { opacity: 0; fill: #fff } }
+    @keyframes key {
+      0% { opacity: 0; transform: scale(.4); animation-timing-function: cubic-bezier(.2, 1.8, .4, 1) }
+      2%, 81.7% { opacity: 1; transform: none }
+      83%, 100% { opacity: 0; transform: scale(.4) }
+    }
+    @keyframes c1 {
+      0% { opacity: 1; transform: none; animation-timing-function: steps(21) }
+      10%, 93.3% { opacity: 1; transform: scaleX(0) }
+      95%, 100% { opacity: 1; transform: none }
+    }
+    @keyframes c2 {
+      0% { opacity: 1; transform: none; animation-timing-function: steps(18) }
+      3.75%, 78.75% { opacity: 1; transform: scaleX(0) }
+      80.5%, 100% { opacity: 1; transform: none }
+    }
+    @keyframes glow { 0%, 77%, 100% { opacity: 0 } 10%, 75% { opacity: .45 } }
     @keyframes dot { 50% { opacity: 0 } }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
   </style>
@@ -34,16 +57,16 @@
     <path fill="#c099ff" d="M306 238h140v28h-140zM530 238h84v28h-84zM698 238h140v28h-140zM866 238h56v28h-56z"/>
   </g>
   <g shape-rendering="crispEdges">
-    <path class="row" style="--x: 196px; animation-delay: 2.40s" fill="#ff757f" d="M502 70h56v28h-56z"/>
-    <path class="row" style="--x: -168px; animation-delay: 2.47s" fill="#ff966c" d="M502 98h56v28h-56z"/>
-    <path class="you" style="--x: 112px" fill="#ffc777" d="M306 126h112v28h-112zM474 126h168v28h-168zM698 126h140v28h-140z"/>
-    <path class="row" style="--x: -84px; animation-delay: 2.54s" fill="#c3e88d" d="M278 154h56v28h-56zM390 154h56v28h-56zM502 154h56v28h-56zM670 154h56v28h-56z"/>
-    <path class="row" style="--x: 168px; animation-delay: 2.61s" fill="#4fd6be" d="M278 182h168v28h-168zM502 182h56v28h-56zM670 182h56v28h-56z"/>
-    <path class="row" style="--x: -196px; animation-delay: 2.68s" fill="#65bcff" d="M278 210h56v28h-56zM502 210h56v28h-56zM670 210h56v28h-56z"/>
-    <path class="row" style="--x: 84px; animation-delay: 2.75s" fill="#c099ff" d="M306 238h140v28h-140zM530 238h84v28h-84zM698 238h140v28h-140z"/>
+    <path class="row" style="--c: #ff757f; --x: 196px; animation-delay: 2.40s" fill="#ff757f" d="M502 70h56v28h-56z"/>
+    <path class="row" style="--c: #ff966c; --x: -168px; animation-delay: 2.47s" fill="#ff966c" d="M502 98h56v28h-56z"/>
+    <path class="you" style="--c: #ffc777; --x: 112px" fill="#ffc777" d="M306 126h112v28h-112zM474 126h168v28h-168zM698 126h140v28h-140z"/>
+    <path class="row" style="--c: #c3e88d; --x: -84px; animation-delay: 2.54s" fill="#c3e88d" d="M278 154h56v28h-56zM390 154h56v28h-56zM502 154h56v28h-56zM670 154h56v28h-56z"/>
+    <path class="row" style="--c: #4fd6be; --x: 168px; animation-delay: 2.61s" fill="#4fd6be" d="M278 182h168v28h-168zM502 182h56v28h-56zM670 182h56v28h-56z"/>
+    <path class="row" style="--c: #65bcff; --x: -196px; animation-delay: 2.68s" fill="#65bcff" d="M278 210h56v28h-56zM502 210h56v28h-56zM670 210h56v28h-56z"/>
+    <path class="row" style="--c: #c099ff; --x: 84px; animation-delay: 2.75s" fill="#c099ff" d="M306 238h140v28h-140zM530 238h84v28h-84zM698 238h140v28h-140z"/>
     <g class="dot">
-      <path class="row" style="--x: -196px; animation-delay: 2.68s" fill="#65bcff" d="M866 210h56v28h-56z"/>
-      <path class="row" style="--x: 84px; animation-delay: 2.75s" fill="#c099ff" d="M866 238h56v28h-56z"/>
+      <path class="row" style="--c: #65bcff; --x: -196px; animation-delay: 2.68s" fill="#65bcff" d="M866 210h56v28h-56z"/>
+      <path class="row" style="--c: #c099ff; --x: 84px; animation-delay: 2.75s" fill="#c099ff" d="M866 238h56v28h-56z"/>
     </g>
     <rect class="cur" style="--x: 112px" opacity="0" x="306" y="126" width="14" height="28" fill="#fff"/>
   </g>
