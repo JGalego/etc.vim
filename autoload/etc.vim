@@ -162,6 +162,14 @@ func! s:perform(choice, register, done) abort
   call s:say(printf('%s  %d line%s%s%s', etc#keys#show(a:choice.keys), n, n == 1 ? '' : 's',
         \ skipped ? printf(', %d skipped', skipped) : '',
         \ a:register ==# '' ? '' : ', @' . tolower(a:register) . ' is yours'))
+  if n && exists('#User#EtcPost')
+    let g:etc_event = {'keys': a:choice.keys, 'register': a:register, 'lines': new, 'skipped': etc#shift(a:choice.skipped, changes)}
+    try
+      doautocmd <nomodeline> User EtcPost
+    finally
+      unlet! g:etc_event
+    endtry
+  endif
 endfunc
 
 " As a macro it must work from any column, and move on, so that 9@q works.

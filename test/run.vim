@@ -267,6 +267,24 @@ func! Test_global() abort
   call Is('also when that adds lines', Lines(), ['a(', ')', 'b(', ')', '-', 'c(', ')'])
 endfunc
 
+func! Test_event() abort
+  let s:events = []
+  augroup etc_test
+    autocmd User EtcPost call add(s:events, copy(g:etc_event))
+  augroup END
+  try
+    call Fresh(['f(a)', '# no', 'g(b)', 'h(c)'])
+    call Type("f(a\<CR>\<Esc>")
+    call Type("g.G\<Esc>")
+    call Is('no event when nothing was done', s:events, [])
+    call Type("\"qg.G\<CR>")
+    call Is('EtcPost says what was done', map(s:events, '[v:val.register, v:val.lines, v:val.skipped, len(v:val.keys) > 0]'), [['q', [4, 5, 6, 7], [3], 1]])
+    call Is('and cleans up', exists('g:etc_event'), 0)
+  finally
+    autocmd! etc_test
+  endtry
+endfunc
+
 func! Test_unsupported() abort
   if has('nvim') | return | endif
   let out = system(join(map([v:progpath, '-X', '-u', 'NONE', '-i', 'NONE', '-n', '-es', '--cmd', 'set rtp^=' . fnameescape(s:root),

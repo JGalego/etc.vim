@@ -11,8 +11,9 @@ License: same terms as Vim itself, see |license|
 5. Fewer keys           |etc-golf|
 6. What it can learn    |etc-learn|
 7. Settings             |etc-settings|
-8. How it works         |etc-how|
-9. Messages             |etc-messages|
+8. Scripting            |etc-scripting|
+9. How it works         |etc-how|
+10. Messages            |etc-messages|
 
 ==============================================================================
 1. INTRODUCTION                                 *etc-intro*
@@ -176,7 +177,25 @@ twice.  What |g.| does itself is not affected.
 *g:etc_progpath*          The Vim to search with.  Default |v:progpath|.
 
 ==============================================================================
-8. HOW IT WORKS                                 *etc-how*
+8. SCRIPTING                                    *etc-scripting*
+
+|:Etc| with a ! never asks, so it can be used in mappings and scripts.  `u`
+takes back all that one command did.
+
+                                                *EtcPost* *g:etc_event*
+After it changed the buffer there is a |User| event.  During the event, and
+only then, g:etc_event has:
+        keys            the program
+        register        the register it was stored in, or empty
+        lines           the lines that were changed, by number
+        skipped         the lines that the program does not fit
+For example, to format what was changed: >
+        autocmd User EtcPost silent '[,']normal! ==
+<
+With |:g| the event comes once for every line.
+
+==============================================================================
+9. HOW IT WORKS                                 *etc-how*
 
 |g.| writes the buffer and its undo history (|:wundo|) to a temporary
 directory that only you can read, and starts a second Vim, without your vimrc
@@ -193,7 +212,7 @@ are put in the buffer as one change.  CTRL-C interrupts the search.  The
 temporary files are deleted.
 
 ==============================================================================
-9. MESSAGES                                     *etc-messages*
+10. MESSAGES                                    *etc-messages*
 
 make an edit first, then ask me for more of the same
         There is no change in the undo history of this buffer to learn from.
