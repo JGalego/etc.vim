@@ -29,6 +29,7 @@ let s:cpo_save = &cpoptions
 set cpoptions&vim
 
 let s:FAR = 9999
+let s:here = expand('<sfile>:p:h')
 
 " Options and state {{{1
 
@@ -1827,12 +1828,13 @@ endfunc
 
 " Read a job from file {in}, write what came of it to file {out}.  Both JSON.
 "
-"   task    'infer', 'golf', 'apply' or 'trace'
+"   task    'infer', 'golf', 'apply', 'trace' or 'export'
 "   text    file with the buffer, undo: file with its undo history
 "   first, last, skip   lines to work on, lines in there to leave alone
 "   only       if it is there, work on no other lines than these
 "   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...]
 "   steps, before, lnum   for 'trace': what to run, and on what
+"   program, examples, texts   for 'export': see etc#shell#export()
 "   examples, hints   for 'infer': what to learn from, instead of the undo file
 "   declined   programs not to come up with again, see etc#engine#declined()
 "   options that matter to motions, budget in ms, burst in seconds
@@ -1850,12 +1852,13 @@ func! etc#engine#main(in, out) abort
 endfunc
 
 func! s:work(job) abort
+  let defaults = map(copy(a:job.options), 'eval("&" . v:key)')
   set nomodeline noswapfile report=99999 belloff=all nojoinspaces textwidth=0
   set noautoindent nosmartindent nocindent undolevels=1000
   exe 'silent noautocmd edit ++ff=unix ++bad=keep ' . fnameescape(a:job.text)
   let now = getline(1, '$')
   let seen = []
-  if has_key(a:job, 'examples')
+  if has_key(a:job, 'hints')
     let seen = [[a:job.examples, a:job.hints]]
   elseif a:job.task ==# 'infer' || a:job.task ==# 'golf'
     exe 'silent rundo ' . fnameescape(a:job.undo)
@@ -1875,6 +1878,9 @@ func! s:work(job) abort
 
   if a:job.task ==# 'trace'
     return {'states': etc#engine#trace(a:job.steps, a:job.before, a:job.lnum)}
+  elseif a:job.task ==# 'export'
+    exe 'source ' . fnameescape(s:here . '/shell.vim')
+    return etc#shell#export(a:job.program, a:job.examples, a:job.texts, defaults, a:job.options, function('s:run'), function('s:readings'))
   elseif a:job.task ==# 'golf'
     let [B, A, _, lnum] = seen[0][0][0]
     let col = max([0, match(B, '\S')])

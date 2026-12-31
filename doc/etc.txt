@@ -72,6 +72,20 @@ that you can keep in a register and use without this plugin.
 <                       Or without, in the lines of the |quickfix| list: >
                                 :cdo .Etc!& | update
 <
+
+                                                *:Etc>*
+:Etc>[x]                Show how to do the same from a shell, without this
+                        plugin: with sed, if there is a single |:s| that comes
+                        to the same thing, and with Vim.  For the example in
+                        the introduction: >
+        sed -E 's/\([^,]*/(ctx/' FILE
+        vim -nNu NONE -i NONE -es -c 'g/\S/norm! 0f,cT(ctx' -c x FILE
+<                       The first prints the result, the second changes the
+                        file.  Both do all lines, and were tried on the lines
+                        that you have used the program on.  With [x] the first
+                        one is stored in register x, or in the clipboard with
+                        `:Etc>+`.
+
 ==============================================================================
 3. EXAMPLES                                     *etc-examples*
 
@@ -272,6 +286,9 @@ that changes nothing
 
 that is not a register: {x}
         |:Etc| takes one letter, or ? for |etc-golf|.
+
+that one only works in here
+        There is no command for a shell that does the same, see |:Etc>|.
 
 not in the command-line window
         Close it first, see |cmdline-window|.

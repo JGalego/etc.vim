@@ -458,6 +458,30 @@ func! Test_play() abort
   call Is('and when a line becomes several', [out =~# '1 of 1', Lines()], [1, ['a(', ')', 'b(', ')']])
 endfunc
 
+func! Test_shell() abort
+  let file = tempname()
+  for [lines, keys, sed] in [
+        \ [['foo(a, b)', '', 'none', 'quux(first, second)'], "0f(ldt,\<Esc>", "s/\\([^,]*/(/"],
+        \ [['apple', '   ', '  fig pie'], "I\"\<Esc>A\",\<Esc>", 's/[^[:space:]].*/"&",/'],
+        \ [['a, b', 'it''s'], "A'\<Esc>", "s/[^[:space:]].*/&'/"],
+        \ [['zip_code', 'first_name'], "cwzipCode: \<C-r>\"\<Esc>", ''],
+        \ [['wash', 'rinse', 'dry'], "I1. \<Esc>jI2. \<Esc>", ''],
+        \ [['if x', 'if y'], "A:\<CR>  pass\<Esc>", '']]
+    call Fresh(lines)
+    call Type(keys)
+    call Type("g.G\<CR>")
+    let commands = filter(split(execute('Etc>q'), "\n"), 'v:val =~# "FILE$"')
+    call Is(':Etc> finds ' . (sed ==# '' ? 'no sed' : sed), [len(commands), commands[0] ==# @q, sed ==# '' || @q ==# 'sed -E ' . shellescape(sed) . ' FILE'], [1 + (sed !=# ''), 1, 1])
+    for command in commands
+      call writefile(lines, file)
+      let command = substitute(command, '^n\=vim', escape(shellescape(v:progpath), '\&'), '')
+      let out = systemlist(substitute(command, 'FILE$', file, ''))
+      call Is('it does what g. did', command =~# '^sed' ? out : readfile(file), Lines())
+    endfor
+  endfor
+  call delete(file)
+endfunc
+
 func! Test_correct() abort
   call Fresh(['wash', 'rinse', 'repeat', 'dry'])
   call Type("I1. \<Esc>")

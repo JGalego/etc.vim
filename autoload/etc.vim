@@ -12,7 +12,8 @@ let s:engine = expand('<sfile>:p:h') . '/etc/engine.vim'
 let s:fresh = 0
 let s:register = ''
 let s:program = {}
-" what s:program came from: programs, examples and hints as in b:etc_done
+" what s:program came from: programs, examples and hints as in b:etc_done, and
+" some of the lines that it was used on
 let s:lesson = {}
 " what the user turned down: for an example, as a string, the keys of programs
 let s:declined = {}
@@ -52,6 +53,9 @@ func! etc#command(first, last, range, bang, arg) abort
   let next = rest[0] ==# '|' ? rest[1:] : ''
   if what ==# '?'
     call s:golf()
+    return next
+  elseif what =~# '^>[[:alpha:]+*]\=$'
+    call s:export(what[1:])
     return next
   elseif what !~# '^&\=\a\=$'
     call s:complain('that is not a register: ' . what)
@@ -204,6 +208,8 @@ func! s:perform(choice, register, done) abort
   let s:program = {'keys': a:choice.keys, 'steps': a:choice.steps}
   let s:lesson = {'programs': a:done.programs, 'examples': a:done.examples, 'hints': a:done.hints}
   let changes = a:choice.changes
+  let used = sort(map(changes[:39], 'v:val[0]') + a:choice.skipped[:9], 'n')
+  let s:lesson.texts = map(used, 'getline(v:val)')
   for [lnum, lines] in reverse(copy(changes))
     call setline(lnum, lines[0])
     if len(lines) > 1
@@ -281,6 +287,31 @@ endfunc
 func! s:first_line(text) abort
   let lines = split(a:text, "\n", 1)
   return lines[0] . (len(lines) > 1 ? ' ...' : '')
+endfunc
+
+" :Etc> {{{1
+
+func! s:export(register) abort
+  if empty(s:program)
+    return s:complain('nothing to repeat')
+  endif
+  let r = s:ask({'task': 'export', 'program': s:program, 'examples': s:lesson.examples, 'texts': s:lesson.texts, 'lines': ['']})
+  if has_key(r, 'error')
+    return s:complain(r.error)
+  endif
+  let commands = filter([r.sed, r.vim], 'v:val !=# ""')
+  if empty(commands)
+    return s:complain('that one only works in here')
+  endif
+  redraw
+  echohl EtcKeys | echo etc#keys#show(s:program.keys) | echohl None
+  for command in commands
+    echo ' '
+    echo command
+  endfor
+  if a:register !=# ''
+    call setreg(a:register, commands[0], 'c')
+  endif
 endfunc
 
 " The child {{{1
