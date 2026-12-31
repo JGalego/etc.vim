@@ -116,11 +116,13 @@ func! s:render() abort
   let view = winsaveview()
   let here = exists('s:from') ? s:from[line('.') - 1] : 0
   let [out, s:from, s:marks, s:kept] = [[], [], {}, []]
-  let done = 0
+  let [done, head] = [0, 0]
   for [lnum, new] in choice.changes
     let out += lnum - 1 > done ? s:lines[done : lnum - 2] : []
     let s:from += range(done + 1, lnum - 1)
-    if has_key(s:dropped, lnum)
+    " a line that is gone was joined with the one before
+    let head = empty(new) ? head : lnum
+    if has_key(s:dropped, head)
       let out += [s:lines[lnum - 1]]
       let s:from += [lnum]
       let s:marks[len(out)] = ['EtcSkipped']
@@ -179,6 +181,25 @@ func! s:jump(lnums, by) abort
   endif
 endfunc
 
+" The first of the lines that were joined with line {lnum}.
+func! s:head(lnum) abort
+  let head = 0
+  for [l, new] in s:choices[s:at].changes
+    let head = empty(new) ? head : l
+    if l == a:lnum | return head | endif
+  endfor
+  return a:lnum
+endfunc
+
+" How many lines the program takes at a time, and which ones from {lnum}.
+func! s:span() abort
+  return len(get(s:choices[s:at], 'span', [0]))
+endfunc
+
+func! s:before(lnum) abort
+  return join(s:lines[a:lnum - 1 : a:lnum + s:span() - 2], "\n")
+endfunc
+
 " The lines on which the choices do not all agree.  And of these the one that
 " tells most of them apart, as s:telling: its number, and what becomes of it
 " after each choice.
@@ -187,6 +208,7 @@ func! s:disputed() abort
   let [n, all] = [len(s:choices), {}]
   for i in range(n)
     for [lnum, new] in s:choices[i].changes
+      if empty(new) | continue | endif
       if !has_key(all, lnum) | let all[lnum] = repeat([0], n) | endif
       let all[lnum][i] = new
     endfor
@@ -218,7 +240,7 @@ func! s:choose(choices, at) abort
 endfunc
 
 func! s:changed() abort
-  return map(copy(s:choices[s:at].changes), 'v:val[0]')
+  return map(filter(copy(s:choices[s:at].changes), '!empty(v:val[1])'), 'v:val[0]')
 endfunc
 
 func! s:difference(old, new) abort
@@ -329,7 +351,7 @@ endfunc
 
 " Leave the change under the cursor out, or take it back in.
 func! s:drop() abort
-  let lnum = s:from[line('.') - 1]
+  let lnum = s:head(s:from[line('.') - 1])
   if has_key(s:dropped, lnum)
     call remove(s:dropped, lnum)
   elseif index(s:changed(), lnum) >= 0
@@ -348,7 +370,8 @@ func! s:edit(Ask) abort
   if keys ==# '' || keys ==# s:choices[s:at].keys
     return
   endif
-  let r = a:Ask({'task': 'apply', 'programs': [{'keys': keys, 'steps': [['', keys, '']]}], 'skip': s:skip(s:taught)})
+  let program = extend({'keys': keys, 'steps': [['', keys, '']]}, filter(copy(s:choices[s:at]), 'v:key ==# "span"'))
+  let r = a:Ask({'task': 'apply', 'programs': [program], 'skip': s:skip(s:taught)})
   if s:refused(r) | return | endif
   call insert(s:choices, s:teach(r.choices, s:taught)[0], s:at)
   call s:choose(s:choices, s:at)
@@ -374,7 +397,7 @@ func! s:settle(Ask) abort
   endif
   let right = kinds[c - 1]
   if type(right) != type(0)
-    call add(s:result.examples, [s:lines[lnum - 1], join(right, "\n"), 0, lnum])
+    call add(s:result.examples, [s:before(lnum), join(right, "\n"), 0, lnum])
   endif
   call s:choose(filter(copy(s:choices), 'outcomes[v:key] ==# right'), 0)
 endfunc
@@ -384,7 +407,7 @@ endfunc
 func! s:correct(Ask) abort
   let l = line('.')
   let lnum = s:from[l - 1]
-  if index(s:result.skip, lnum) >= 0 | return | endif
+  if index(s:result.skip, lnum) >= 0 || (s:span() > 1 && index(s:changed(), lnum) < 0) | return | endif
   redraw
   echohl EtcKeys
   let new = input('should be: ', getline(l))
@@ -405,7 +428,9 @@ endfunc
 " See the program at work on the line under the cursor, step by step.
 func! s:play(Ask) abort
   let lnum = s:from[line('.') - 1]
-  let [first, n, before] = [index(s:from, lnum) + 1, count(s:from, lnum), s:lines[lnum - 1]]
+  let lnum = s:head(lnum)
+  let n = len(filter(copy(s:from), 'v:val >= lnum && v:val < lnum + s:span()'))
+  let [first, before] = [index(s:from, lnum) + 1, s:before(lnum)]
   for [B, A, _, l] in s:result.examples
     " an example stands there as the user left it
     if index(s:learned, l) >= 0 && lnum >= l && lnum <= l + count(A, "\n")
@@ -465,7 +490,10 @@ endfunc
 
 " What is in {taught} was typed, not computed: put it with the changes.
 func! s:teach(choices, taught) abort
-  let given = map(items(a:taught), '[str2nr(v:val[0]), v:val[1]]')
+  let given = []
+  for [lnum, lines] in items(a:taught)
+    let given += [[str2nr(lnum), lines]] + map(range(1, s:span() - 1), '[lnum + v:val, []]')
+  endfor
   for choice in a:choices
     call sort(extend(choice.changes, given), {a, b -> a[0] - b[0]})
   endfor
@@ -473,11 +501,15 @@ func! s:teach(choices, taught) abort
 endfunc
 
 func! s:skip(taught) abort
-  return s:result.skip + map(keys(a:taught), 'str2nr(v:val)')
+  let out = copy(s:result.skip)
+  for lnum in keys(a:taught)
+    let out += range(lnum, lnum + s:span() - 1)
+  endfor
+  return out
 endfunc
 
 func! s:examples(taught) abort
-  return s:result.examples + map(items(a:taught), '[s:lines[v:val[0] - 1], join(v:val[1], "\n"), 0, str2nr(v:val[0])]')
+  return s:result.examples + map(items(a:taught), '[s:before(v:val[0]), join(v:val[1], "\n"), 0, str2nr(v:val[0])]')
 endfunc
 
 func! s:explain() abort
@@ -547,7 +579,8 @@ func! s:prompt() abort
   let &l:statusline = ' etc.  ' . substitute(keys, '%', '%%', 'g')
   redraw
 
-  let [n, d, k] = [len(s:kept), len(choice.changes) - len(s:kept), len(choice.skipped)]
+  let n = len(filter(copy(s:kept), '!empty(v:val[1])'))
+  let [d, k] = [len(s:changed()) - n, len(choice.skipped)]
   let info = printf('%d line%s', n, n == 1 ? '' : 's') . (d ? printf(', %d dropped', d) : '') . (k ? printf(', %d skipped', k) : '')
   if len(s:choices) > 1
     let info .= printf('  [%d of %d', s:at + 1, len(s:choices))

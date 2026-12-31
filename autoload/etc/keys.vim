@@ -88,6 +88,8 @@ func! s:meaning(step) abort
   if op ==# 'm'
     return 'go to ' . s:place(name) . (keys ==# ';' ? ', same search again' : '')
   elseif op ==# 's' | return name
+  elseif op ==# 'J'
+    return 'join ' . (name == 2 ? 'it with the line below' : name . ' lines') . (keys =~# 'g' ? ', as they are' : '')
   elseif keys ==# '.' | return 'the same change again'
   elseif op ==# 'r' | return 'overwrite with ' . name
   elseif op ==# 'p' | return 'put it after the cursor'

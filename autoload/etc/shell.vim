@@ -11,6 +11,7 @@ set cpoptions&vim
 " {defaults} and {options} are how a Vim without a vimrc is set, and yours.
 " Returns {'sed': command, 'vim': command}, a command that cannot be is ''.
 func! etc#shell#export(program, examples, texts, defaults, options, Run, Hunks) abort
+  if has_key(a:program, 'span') | return {'sed': '', 'vim': ''} | endif
   let texts = map(copy(a:examples), 'v:val[0]') + a:texts
   let texts = filter(copy(texts), 'v:val =~# "\\S" && index(texts, v:val) == v:key')[:49]
   let s:keys = a:program.keys
@@ -95,7 +96,7 @@ func! s:setting(name, value) abort
   if exists('+' . a:name) && type(eval('&' . a:name)) == type('')
     return a:name . '=' . escape(a:value, ' \|"')
   endif
-  return index(['autoindent', 'expandtab', 'ignorecase', 'magic', 'shiftround', 'smartcase', 'tildeop'], a:name) < 0
+  return index(['autoindent', 'expandtab', 'ignorecase', 'joinspaces', 'magic', 'shiftround', 'smartcase', 'tildeop'], a:name) < 0
         \ ? a:name . '=' . a:value : (a:value ? '' : 'no') . a:name
 endfunc
 

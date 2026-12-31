@@ -1402,7 +1402,7 @@ func! s:search(ex, peek, deadline, want) abort
   let marks = s:punctuation(a:ex)
   let s:beep = map(copy(a:ex), '0')
         \ + map(copy(a:peek), 'empty(filter(copy(marks), "stridx(a:peek[" . v:key . "][0], v:val) < 0")) ? 8 : 1')
-  let start = map(copy(a:ex), '[v:val.B, v:val.col, "", ""]') + map(copy(a:peek), '[v:val[0], 0, "", ""]')
+  let start = map(copy(a:ex), '[v:val.B, v:val.col, "", ""]') + map(copy(a:peek), '[v:val[0], get(v:val, 2, 0), "", ""]')
   call s:push(start, 0, -1, [], 0)
   let found = []
   let limit = s:FAR
@@ -1550,10 +1550,13 @@ func! s:peek(targets, n) abort
 endfunc
 
 " {examples}  [[before, after, col, lnum], ...]
-" {targets}   [[text, lnum], ...]
+" {targets}   [[text, lnum], ...], or with the column to start from as well
 " {hints}     examples it would be nice, but not necessary, to explain
 " Returns {'choices': [...], ...}; every choice is a distinct outcome.
 func! etc#engine#solve(examples, targets, hints, opts) abort
+  if stridx(a:examples[0][0], "\n") >= 0
+    return s:solve_joined(a:examples, a:targets, a:hints, a:opts)
+  endif
   call s:reset(a:opts)
   let s:t0 = reltime()
   let s:expanded = 0
@@ -1594,6 +1597,135 @@ func! etc#engine#solve(examples, targets, hints, opts) abort
   let stats.execs = s:execs
   let stats.ms = float2nr(reltimefloat(reltime(s:t0)) * 1000)
   return {'choices': choices, 'stats': stats}
+endfunc
+
+" Several lines became one.  Join them first, and go on from there.
+func! s:solve_joined(examples, targets, hints, opts) abort
+  call s:reset(a:opts)
+  let n = count(a:examples[0][0], "\n")
+  let hints = filter(copy(a:hints), 'count(v:val[0], "\n") == n')
+  let no = etc#engine#declined(get(a:opts, 'declined', {}), a:examples)
+  let [choices, stats, pure] = [[], {'declined': 0, 'ms': 0}, 0]
+  for [steps, cost] in s:joins(a:examples)
+    let keys = s:keys(steps)
+    let ex = s:join(keys, a:examples)
+    if len(ex) < len(a:examples) | continue | endif
+    let [others, more] = [s:join(keys, map(copy(a:targets), '[v:val[0], "", 0, v:val[1]]')), s:join(keys, hints)]
+    let done = empty(filter(copy(ex), 'v:val[0] !=# v:val[1]'))
+    if done
+      let r = {'choices': [{'keys': '', 'steps': [], 'score': 0, 'twins': [''], 'changes': [], 'skipped': []}], 'stats': {'declined': 0, 'ms': 0}}
+    elseif pure
+      continue
+    else
+      let r = etc#engine#solve(ex, map(copy(others), '[v:val[0], v:val[3], v:val[2]]'), more, extend({'declined': {}}, a:opts, 'keep'))
+    endif
+    let pure = pure || done
+    let stats.ms += r.stats.ms
+    for c in r.choices
+      let twins = map(get(c, 'twins', [c.keys]), 'keys . v:val')
+      let c.keys = keys . c.keys
+      if index(no, c.keys) >= 0
+        let stats.declined += 1
+        continue
+      elseif !s:holds(c.keys, map(copy(a:examples), '{"B": v:val[0], "A": v:val[1], "col": 0, "lnum": v:val[3]}'))
+        continue
+      endif
+      let c = extend({'steps': steps + c.steps, 'cost': s:golf ? 2 * strchars(c.keys) - done : cost, 'span': s:indents(a:examples), 'twins': twins}, c, 'keep')
+      if !s:golf
+        let c.score += cost
+        let new = {}
+        for [lnum, lines] in c.changes | let new[lnum] = lines | endfor
+        let c.changes = s:spread(map(filter(copy(others), 'index(c.skipped, v:val[3]) < 0'), '[v:val[3], get(new, v:val[3], [v:val[0]])]'), n + 1)
+      endif
+      call add(choices, c)
+    endfor
+  endfor
+  call sort(choices, s:golf ? {x, y -> x.cost - y.cost} : {x, y -> x.score - y.score})
+  let seen = []
+  if !s:golf
+    call filter(choices, 'index(seen, v:val.changes) < 0 && len(add(seen, v:val.changes))')
+  endif
+  return {'choices': choices[: s:golf ? 3 : 6], 'stats': stats}
+endfunc
+
+" The {pairs} that {keys} makes one line of, as examples that start from there.
+func! s:join(keys, pairs) abort
+  let out = []
+  for [B, A, _, lnum] in a:pairs
+    let [ok, text] = s:run(a:keys, B, 0, lnum)
+    if ok && stridx(text, "\n") < 0
+      call add(out, [text, A, col('.') - 1, lnum])
+    endif
+  endfor
+  return out
+endfunc
+
+" Ways to join the lines of the examples: [[steps, cost], ...].
+func! s:joins(examples) abort
+  let lines = split(a:examples[0][0], "\n", 1)
+  let n = len(lines)
+  let gaps = s:gaps(lines, a:examples[0][1])
+  let times = n > 2 ? n : ''
+  let out = [[[['J', times . 'J', n]], n > 2 ? 4 : 2]]
+  " did the indent stay?  Then it was gJ.  Without one it may have been.
+  let indent = matchstr(lines[1], '^\s*')
+  if !empty(gaps) && (indent ==# '' ? gaps[0] !~# '\s$' : gaps[0][-len(indent) :] ==# indent)
+    call add(out, [[['J', times . 'gJ', n]], n > 2 ? 6 : 4])
+  endif
+  " the same thing between all of them?
+  if n > 2 && len(filter(copy(gaps), 'v:val !=# gaps[0]')) == 0 && get(gaps, 0, ' ') !=# ' '
+    let gap = gaps[0]
+    let J = ['J', 'J', 2]
+    if gap =~# '\S \+$'
+      let gap = substitute(gap, ' \+$', '', '')
+      let step = [['c', 'A' . gap . "\<Esc>", '=A', [gap]], J]
+    else
+      let step = [J, gap ==# '' ? ['d', 'x', 'l'] : ['c', 's' . gap . "\<Esc>", 'l', [gap]]]
+    endif
+    let steps = []
+    for _ in range(n - 1) | let steps += step | endfor
+    call add(out, [steps, 6 + 2 * strchars(gap)])
+  endif
+  return out
+endfunc
+
+" What came between {lines} in {text}.  [] if they are not there.
+func! s:gaps(lines, text) abort
+  let [out, at] = [[], 0]
+  for i in range(len(a:lines))
+    let line = substitute(a:lines[i], '^\s\+\|\s\+$', '', 'g')
+    let next = stridx(a:text, line, at)
+    if line ==# '' || next < 0 | return [] | endif
+    if i | call add(out, strpart(a:text, at, next - at)) | endif
+    let at = next + len(line)
+  endfor
+  return out
+endfunc
+
+" How the lines of an example are indented against its first one: deeper (1),
+" less deep (-1) or the same (0); or 9 when the examples do not agree.
+func! s:indents(examples) abort
+  let out = s:indented(split(a:examples[0][0], "\n", 1))
+  for e in a:examples[1:]
+    let other = s:indented(split(e[0], "\n", 1))
+    call map(out, 'v:val == get(other, v:key, 9) ? v:val : 9')
+  endfor
+  return out
+endfunc
+
+func! s:indented(lines) abort
+  let width = map(copy(a:lines), 'strdisplaywidth(matchstr(v:val, "^\\s*"))')
+  return map(copy(width), '(v:val > width[0]) - (v:val < width[0])')
+endfunc
+
+" Changes to groups of {n} lines, line by line: what the first one becomes,
+" and nothing for the others.
+func! s:spread(changes, n) abort
+  let out = []
+  for [lnum, lines] in a:changes
+    let out += [[lnum, lines]] + map(range(1, a:n - 1), '[lnum + v:val, []]')
+  endfor
+  return out
 endfunc
 
 " The programs in {all}, by example, that were turned down for any of these.
@@ -1721,8 +1853,8 @@ func! s:rank(cands, ex, targets, hints) abort
   for cand in a:cands
     let outs = []
     let fails = 0
-    for [text, lnum] in sample
-      let [ok, new] = s:run(cand.keys, text, 0, lnum)
+    for [text, lnum; col] in sample
+      let [ok, new] = s:run(cand.keys, text, get(col, 0, 0), lnum)
       call add(outs, ok ? new : 0)
       let fails += !ok
     endfor
@@ -1758,7 +1890,7 @@ func! s:rank(cands, ex, targets, hints) abort
       let c.score += odd / few
     endif
     for h in a:hints
-      let c.score -= s:holds(c.keys, [{'B': h[0], 'A': h[1], 'col': 0, 'lnum': h[3]}]) ? 16 : 0
+      let c.score -= s:holds(c.keys, [{'B': h[0], 'A': h[1], 'col': h[2], 'lnum': h[3]}]) ? 16 : 0
     endfor
     unlet c.outs
   endfor
@@ -1783,12 +1915,12 @@ func! etc#engine#apply(keys, targets) abort
   let command = 'normal! ' . a:keys . ":let g:etc_ok = 1\<CR>"
   call s:load('')
   let s:loaded = "\x01"
-  for [text, lnum] in a:targets
+  for [text, lnum; col] in a:targets
     if text !~# '\S' | continue | endif
-    if simple
+    if simple && stridx(text, "\n") < 0
       let g:etc_ok = 0
       call setline(1, ['x', text, 'x'])
-      call cursor(2, 1)
+      call cursor(2, get(col, 0, 0) + 1)
       try
         exe command
       catch
@@ -1797,13 +1929,13 @@ func! etc#engine#apply(keys, targets) abort
       let ok = g:etc_ok && len(lines) > 2 && remove(lines, 0) ==# 'x' && remove(lines, -1) ==# 'x'
       if !ok || len(lines) != 1 | call s:load('') | endif
     else
-      let [ok, new] = s:run(a:keys, text, 0, lnum)
+      let [ok, new] = s:run(a:keys, text, get(col, 0, 0), lnum)
       let lines = split(new, "\n", 1)
     endif
     if !ok
       call add(skipped, lnum)
-    elseif lines !=# [text]
-      call add(changes, [lnum, lines])
+    elseif lines !=# split(text, "\n", 1)
+      let changes += s:spread([[lnum, lines]], count(text, "\n") + 1)
     endif
   endfor
   return {'changes': changes, 'skipped': skipped}
@@ -1832,7 +1964,8 @@ endfunc
 "   text    file with the buffer, undo: file with its undo history
 "   first, last, skip   lines to work on, lines in there to leave alone
 "   only       if it is there, work on no other lines than these
-"   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...]
+"   programs   for 'apply': [{'keys': ..., 'steps': ...}, ...], and 'span' if
+"              they take several lines at a time, see s:indents()
 "   steps, before, lnum   for 'trace': what to run, and on what
 "   program, examples, texts   for 'export': see etc#shell#export()
 "   examples, hints   for 'infer': what to learn from, instead of the undo file
@@ -1888,9 +2021,8 @@ func! s:work(job) abort
     return extend(r, {'before': B, 'after': A, 'lnum': lnum})
   endif
 
-  let targets = s:targets(now, a:job, a:job.skip)
   if a:job.task ==# 'apply'
-    return {'choices': map(copy(a:job.programs), 'extend(etc#engine#apply(v:val.keys, targets), v:val)')}
+    return {'choices': map(copy(a:job.programs), 'extend(s:do(v:val, now, a:job), v:val)')}
   endif
 
   " The most telling reading of history first.  Settle for less only if it
@@ -1899,12 +2031,13 @@ func! s:work(job) abort
   let declined = 0
   for [pairs, hints] in seen
     let lines = has_key(a:job, 'examples') ? a:job.skip : s:lines_of(pairs)
-    let targets = s:targets(now, a:job, lines)
+    let [targets, strays] = s:targets(now, a:job, lines, s:indents(pairs))
     if empty(targets) && pairs isnot seen[-1][0] | continue | endif
     let r = etc#engine#solve(pairs, targets, hints, opts)
     let declined += r.stats.declined
     if empty(r.choices) | continue | endif
     call extend(r, {'learned': lines, 'examples': pairs, 'hints': hints})
+    for c in r.choices | let c.skipped = s:sorted(c.skipped + strays) | endfor
     let top = r.choices[0]
     if empty(best) || top.score < best.choices[0].score
       let best = r
@@ -1917,14 +2050,41 @@ func! s:work(job) abort
         \ : {'error': 'I see what you did, but not how to do it again'}
 endfunc
 
-func! s:targets(lines, job, skip) abort
-  let out = []
-  let skip = {}
-  for l in a:skip | let skip[l] = 1 | endfor
+func! s:do(program, now, job) abort
+  let [targets, strays] = s:targets(a:now, a:job, a:job.skip, get(a:program, 'span', [0]))
+  let r = etc#engine#apply(a:program.keys, targets)
+  let r.skipped = s:sorted(r.skipped + strays)
+  return r
+endfunc
+
+func! s:sorted(lnums) abort
+  return sort(copy(a:lnums), 'n')
+endfunc
+
+" The lines to work on, as many at a time as {span} has.  And those that are
+" left over, or not indented like the examples.
+func! s:targets(lines, job, skip, span) abort
+  let [out, strays] = [[], []]
+  let [n, taken] = [len(a:span), {}]
+  for l in a:skip | let taken[l] = 1 | endfor
+  let last = has_key(a:job, 'only') ? len(a:lines) : max([a:job.last, a:job.first + n - 1])
   for l in get(a:job, 'only', range(a:job.first, a:job.last))
-    if !has_key(skip, l) | call add(out, [a:lines[l - 1], l]) | endif
+    if has_key(taken, l) | continue | endif
+    if n == 1
+      call add(out, [a:lines[l - 1], l])
+      continue
+    elseif a:lines[l - 1] !~# '\S'
+      continue
+    endif
+    let group = l + n - 1 > last ? [] : filter(a:lines[l - 1 : l + n - 2], 'v:val =~# "\\S" && !has_key(taken, l + v:key)')
+    if len(group) == n && empty(filter(s:indented(group), 'a:span[v:key] != 9 && a:span[v:key] != v:val'))
+      call add(out, [join(group, "\n"), l])
+      for i in range(n) | let taken[l + i] = 1 | endfor
+    else
+      call add(strays, l)
+    endif
   endfor
-  return out
+  return [out, strays]
 endfunc
 
 " The lines the examples now occupy.
@@ -1965,7 +2125,7 @@ func! s:witness(now, burst) abort
     let prev = old
   endfor
   if empty(states)
-    return last ? 'I can only learn from lines that were changed or added to, not from joining or deleting them'
+    return last ? 'I can only learn from lines that were changed, added to or joined, not from deleting them'
           \ : 'make an edit first, then ask me for more of the same'
   endif
 
@@ -2024,11 +2184,22 @@ func! s:pairs(old, new) abort
     " lines added below a line: that line became several
     return top == 0 ? [] : [[a:old[top - 1], join([a:old[top - 1]] + n, "\n"), 0, top]]
   endif
-  if empty(o) || len(n) < len(o) || len(n) % len(o) != 0
+  if empty(o) || empty(n)
+    return []
+  endif
+  let out = []
+  if len(n) < len(o)
+    " several lines became one
+    let m = len(o) / len(n)
+    if len(o) % len(n) != 0 || m > 9 | return [] | endif
+    for i in range(len(n))
+      call add(out, [join(o[i * m : i * m + m - 1], "\n"), n[i], 0, top + i + 1])
+    endfor
+    return out
+  elseif len(n) % len(o) != 0
     return []
   endif
   let m = len(n) / len(o)
-  let out = []
   for i in range(len(o))
     let after = join(n[i * m : i * m + m - 1], "\n")
     if after !=# o[i]

@@ -216,10 +216,10 @@ func! Test_help_examples() abort
     let [_, name, keys; rest] = matchlist(doc[i], '^\(.*\): `\(.*\)` >$') + ['', '', '']
     if keys ==# '' | continue | endif
     let block = doc[i + 1 : match(doc, '^<', i) - 1]
-    call Fresh(filter(map(copy(block), 'matchstr(v:val[:31], "\\S.*\\S")'), 'v:val !=# ""'))
+    call Fresh(filter(map(copy(block), 'substitute(v:val[8:31], "\\s*$", "", "")'), 'v:val !=# ""'))
     call Type(substitute(substitute(keys, '<C-\(.\)>', '\=nr2char(char2nr(submatch(1)) - 64)', 'g'), '<\(Esc\|CR\)>', '\={"Esc": "\<Esc>", "CR": "\<CR>"}[submatch(1)]', 'g'))
     call Type("g.G\<CR>")
-    call Is('help: ' . name, Lines(), map(block, 'v:val[32:]'))
+    call Is('help: ' . name, Lines(), filter(map(block, 'v:val[32:]'), 'v:val !=# ""'))
     let n += 1
   endfor
   call Is('the help has examples', n > 5, 1)
@@ -538,13 +538,69 @@ func! Test_bulk_before() abort
   call Is('nor does an earlier :%s', Lines(), ['a:y!', 'b:y!', 'c:y!'])
 endfunc
 
+func! Test_joined_lines() abort
+  let list = ['name', '  Ada', 'born', '  1815', 'odd', 'work', '  maths', '', 'x']
+  let done = ['name: Ada', 'born: 1815', 'odd', 'work: maths', '', 'x']
+  call Fresh(list)
+  call Type("Js: \<Esc>")
+  call Type("g.ip\<CR>")
+  call Is('it joins lines like you did', Lines(), done)
+  call Type('u')
+  call Is('one u takes that back', Lines(), ['name: Ada'] + list[2:])
+  call Type("gg\"qg.ip\<CR>")
+  call Type('u')
+  call Type('2G2@q')
+  call Is('and keeps a macro of it', Lines(), ['name: Ada', 'born: 1815', 'odd: work', '  maths', '', 'x'])
+  call Fresh(list)
+  call Type("Js: \<Esc>")
+  let out = execute('call Type("g.ip?q\<CR>")', '')
+  call Is('it says so', [out =~# '2 lines, 1 skipped', etc#keys#explain([['J', 'J', 2], ['J', '3gJ', 3]])], [1, [['J  ', 'join it with the line below'], ['3gJ', 'join 3 lines, as they are']]])
+  call Fresh(['a', 'b', 'c', 'd', 'e', 'f'])
+  call Type('J')
+  call Type("jg..\<CR>j.")
+  call Is('one line takes the next with it', Lines(), ['a b', 'c d', 'e f'])
+
+  call Fresh(['one', 'two', 'three', 'four', 'five', 'six', 'seven'])
+  call Type("A,\<Esc>JA,\<Esc>J")
+  call Type("g.G\<CR>")
+  call Is('three at a time', Lines(), ['one, two, three', 'four, five, six', 'seven'])
+  call Fresh(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])
+  call Type('J')
+  call Type("g.G]c-\<CR>")
+  call Is('- leaves them alone', Lines(), ['a b', 'c', 'd', 'e f', 'g h'])
+  call Fresh(['a', '1', 'bb', '2', 'cc', '3'])
+  call Type("cwX\<Esc>J")
+  call Type("g.Gjc\<C-u>X 2\<CR>\<CR>")
+  call Is('c corrects them', Lines(), ['X 1', 'X 2', 'X 3'])
+  call Fresh(['a', '1', 'bb', '2', 'cc', '3'])
+  call Type("cwX\<Esc>J")
+  call Type("g.Gs1\<CR>")
+  call Is('and s settles it', [Lines()[0], len(Lines())], ['X 1', 3])
+  call Fresh(['a', 'b', 'c', 'd', 'e', 'f'])
+  call Type("Ji:\<Esc>")
+  let out = execute('call Type("g.G  q\<CR>")', '')
+  call Is('it can be played', [out =~# '1 of 2  J  join it', Lines()], [1, ['a: b', 'c: d', 'e: f']])
+  call Fresh(['a', 'b', 'c', 'd', 'e', 'f'])
+  %Etc!&
+  call Is(':Etc& does it elsewhere', Lines(), ['a: b', 'c: d', 'e: f'])
+  call Fresh(['a', 'b', 'x', 'y', 'c', 'd'])
+  %Etc!& /[ac]/
+  call Is('and only where it should', Lines(), ['a: b', 'x', 'y', 'c: d'])
+  let out = execute('Etc>')
+  call Is('but there is no command for a shell', out =~# 'only works in here', 1)
+  call Fresh(['a', 'b'])
+  call Type('gJ')
+  let out = execute('Etc?')
+  call Is(':Etc? knows J', out =~# "\ngJ \\+2 keys", 1)
+endfunc
+
 func! Test_complaints() abort
   call Fresh(['a', 'b'])
   let out = execute('Etc!', '')
   call Is('no edit, no guess', [Lines(), out =~# 'make an edit first'], [['a', 'b'], 1])
-  call Type('J')
+  call Type('dd')
   let out = execute('%Etc!', '')
-  call Is('joins are beyond it, and it says so', [Lines(), out =~# 'not from joining'], [['a b'], 1])
+  call Is('a line that is gone is no example, and it says so', [Lines(), out =~# 'not from deleting'], [['b'], 1])
   call Fresh(['a', 'b'])
   call Type("Ax\<Esc>")
   setlocal nomodifiable

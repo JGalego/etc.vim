@@ -124,6 +124,14 @@ Count, from two examples: `I1. <Esc>jI2. <Esc>` >
         repeat                  3. repeat
         dry                     4. dry
 <
+Two lines become one: `Js: <Esc>` >
+        name                    name: Ada
+          Ada                   born: 1815
+        born                    work: mathematics
+          1815
+        work
+          mathematics
+<
 ==============================================================================
 4. THE PREVIEW                                  *etc-preview*
 
@@ -190,8 +198,9 @@ from, *hl-EtcSkipped* the lines it does not fit, *hl-EtcKeys* the program.
 ==============================================================================
 6. WHAT IT CAN LEARN                            *etc-learn*
 
-An example is a line that you changed, or that became several lines.  It does
-not matter how: in one go or in ten, with a macro or with the arrow keys.
+An example is a line that you changed, or that became several lines, or
+several lines that became one.  It does not matter how: in one go or in ten,
+with a macro or with the arrow keys.
 Edited lines close to each other are examples of the same thing; two say more
 than one.  Older edits elsewhere are used when they fit and ignored when they
 do not.
@@ -204,7 +213,12 @@ yanking and putting; |r|, |~|, |gU| and |gu|; |CTRL-A| and |CTRL-X|; copying
 with |i_CTRL-R|, also in another case or naming style; numbers that count
 along with the lines; and |:s|.
 
-It cannot learn from lines that were joined or deleted.
+After joining lines it goes on with as many at a time as you joined, from the
+top.  Lines that are left over are skipped, and so are lines that are not
+indented like yours: when the second one was deeper, it looks for the next
+line that has a deeper one below it.
+
+It cannot learn from lines that were deleted.
 
 With 'indentexpr' or 'cindent' a stored macro that adds lines may be indented
 twice.  What |g.| does itself is not affected.
@@ -264,7 +278,7 @@ I do not understand: {text}
 make an edit first, then ask me for more of the same
         There is no change in the undo history of this buffer to learn from.
 
-I can only learn from lines that were changed or added to, not from joining or
+I can only learn from lines that were changed, added to or joined, not from
 deleting them
         See |etc-learn|.
 
@@ -288,7 +302,8 @@ that is not a register: {x}
         |:Etc| takes one letter, or ? for |etc-golf|.
 
 that one only works in here
-        There is no command for a shell that does the same, see |:Etc>|.
+        There is no command for a shell that does the same, see |:Etc>|.  This
+        is always so for lines that are joined.
 
 not in the command-line window
         Close it first, see |cmdline-window|.

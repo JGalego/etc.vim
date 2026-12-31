@@ -155,9 +155,13 @@ func! s:infer(where, register, preview, ...) abort
   if a:register !=# ''
     call etc#store(choice, a:register)
   endif
-  let programs = map([choice] + filter(copy(r.choices), 'v:val.keys !=# choice.keys'), '{"keys": v:val.keys, "steps": v:val.steps}')
+  let programs = map([choice] + filter(copy(r.choices), 'v:val.keys !=# choice.keys'), 's:program_of(v:val)')
   call s:perform(choice, a:register,
         \ {'programs': programs, 'learned': r.learned, 'lines': r.skip, 'examples': r.examples, 'hints': r.hints})
+endfunc
+
+func! s:program_of(choice) abort
+  return filter(copy(a:choice), 'index(["keys", "steps", "span"], v:key) >= 0')
 endfunc
 
 " Ideas that differed elsewhere may be the same here.
@@ -203,14 +207,18 @@ func! etc#shift(lnums, changes) abort
 endfunc
 
 " The lines were computed by running the program on them.  Put them in, bottom
-" to top, as one change.
+" to top, as one change.  A line that was joined with another has become none.
 func! s:perform(choice, register, done) abort
-  let s:program = {'keys': a:choice.keys, 'steps': a:choice.steps}
+  let s:program = s:program_of(a:choice)
   let s:lesson = {'programs': a:done.programs, 'examples': a:done.examples, 'hints': a:done.hints}
   let changes = a:choice.changes
   let used = sort(map(changes[:39], 'v:val[0]') + a:choice.skipped[:9], 'n')
   let s:lesson.texts = map(used, 'getline(v:val)')
   for [lnum, lines] in reverse(copy(changes))
+    if empty(lines)
+      exe 'silent keepjumps ' . lnum . 'delete _'
+      continue
+    endif
     call setline(lnum, lines[0])
     if len(lines) > 1
       call append(lnum, lines[1:])
@@ -231,7 +239,7 @@ func! s:perform(choice, register, done) abort
     call cursor(changes[0][0], 1)
     normal! ^
   endif
-  let n = len(changes)
+  let n = len(filter(copy(changes), '!empty(v:val[1])'))
   let skipped = len(a:choice.skipped)
   redraw
   call s:say(printf('%s  %d line%s%s%s', etc#keys#show(a:choice.keys), n, n == 1 ? '' : 's',
@@ -250,7 +258,7 @@ endfunc
 " As a macro it must work from any column, and move on, so that 9@q works.
 func! etc#store(choice, register) abort
   let keys = a:choice.keys
-  call setreg(a:register, (keys =~# '^[\^0$IASo:]' ? '' : '0') . keys . 'j', 'c')
+  call setreg(a:register, (keys =~# '^\%([\^0$IASoJ:]\|\d\=g\=J\)' ? '' : '0') . keys . 'j', 'c')
 endfunc
 
 " :Etc? {{{1
@@ -316,7 +324,7 @@ endfunc
 
 " The child {{{1
 
-let s:options = ['autoindent', 'expandtab', 'ignorecase', 'iskeyword', 'magic', 'matchpairs', 'nrformats',
+let s:options = ['autoindent', 'comments', 'expandtab', 'ignorecase', 'iskeyword', 'joinspaces', 'magic', 'matchpairs', 'nrformats',
       \ 'quoteescape', 'shiftround', 'shiftwidth', 'smartcase', 'softtabstop', 'tabstop', 'tildeop']
 
 func! s:local_options() abort
@@ -324,6 +332,8 @@ func! s:local_options() abort
   for name in s:options
     let out[name] = eval('&' . name)
   endfor
+  " may J remove a comment leader?
+  let out.formatoptions = &formatoptions =~# 'j' ? 'qj' : 'q'
   return out
 endfunc
 
