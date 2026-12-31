@@ -538,6 +538,16 @@ func! Test_bulk_before() abort
   call Is('nor does an earlier :%s', Lines(), ['a:y!', 'b:y!', 'c:y!'])
 endfunc
 
+func! Test_narrow() abort
+  let columns = &columns
+  for [&columns, want] in [[100, '\[1 of \d, line 2 .*\]  <CR> do it  <Esc> no'], [69, '\[1 of \d\]  <CR> do it  <Esc> no']]
+    call Fresh(['foo(a, b)', 'quux(first, second)', 'none'])
+    call Type("f(lcwctx\<Esc>")
+    call Is('the prompt says how to go on in ' . &columns . ' columns', execute('call Type("g.G\<Esc>")', '') =~# want, 1)
+  endfor
+  let &columns = columns
+endfunc
+
 func! Test_joined_lines() abort
   let list = ['name', '  Ada', 'born', '  1815', 'odd', 'work', '  maths', '', 'x']
   let done = ['name: Ada', 'born: 1815', 'odd', 'work: maths', '', 'x']

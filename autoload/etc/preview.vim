@@ -582,23 +582,24 @@ func! s:prompt() abort
   let n = len(filter(copy(s:kept), '!empty(v:val[1])'))
   let [d, k] = [len(s:changed()) - n, len(choice.skipped)]
   let info = printf('%d line%s', n, n == 1 ? '' : 's') . (d ? printf(', %d dropped', d) : '') . (k ? printf(', %d skipped', k) : '')
+  let stored = s:stored ==# '' ? '' : '  @' . s:stored
+  let room = get(v:, 'echospace', &columns - 14) - strdisplaywidth(info . stored . '  ? help')
   if len(s:choices) > 1
-    let info .= printf('  [%d of %d', s:at + 1, len(s:choices))
+    let [which, hint] = [printf('  [%d of %d', s:at + 1, len(s:choices)), '']
     if !empty(s:disputed())
-      let info .= printf(', line %d %s', s:telling[0], len(s:kinds(s:telling[1])) == len(s:choices) ? 'settles it' : 'helps')
+      let hint = printf(', line %d %s', s:telling[0], len(s:kinds(s:telling[1])) == len(s:choices) ? 'settles it' : 'helps')
     endif
-    let info .= ']'
+    " what to do about it comes first
+    let hint = strdisplaywidth(which . hint . ']  <CR> do it  <Esc> no') <= room ? hint : ''
+    let info .= which . hint . ']'
+    let room -= strdisplaywidth(which . hint . ']')
   endif
-  if s:stored !=# ''
-    let info .= '  @' . s:stored
-  endif
-  let room = get(v:, 'echospace', &columns - 14) - strdisplaywidth(info . '  ? help')
+  let info .= stored
   let help = ''
   for h in ['  <CR> do it', '  <Esc> no'] + (len(s:choices) > 1 ? ['  <Tab> other', '  s settle', '  n differs'] : [])
         \ + ['  - drop', '  c correct', '  e edit']
-    if strdisplaywidth(help . h) <= room
-      let help .= h
-    endif
+    if strdisplaywidth(help . h) > room | break | endif
+    let help .= h
   endfor
   let help .= '  ? help'
   echo info
