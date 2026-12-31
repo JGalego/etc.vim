@@ -1,4 +1,5 @@
 demo/build/
 demo/*.mp4
+demo/thumbnail.png
 doc/tags
 *.swp
