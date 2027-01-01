@@ -84,7 +84,8 @@ that you can keep in a register and use without this plugin.
                         file.  Both do all lines, and were tried on the lines
                         that you have used the program on.  With [x] the first
                         one is stored in register x, or in the clipboard with
-                        `:Etc>+`.
+                        `:Etc>+`.  They are quoted for a Unix shell, not for
+                        cmd.exe.
 
 ==============================================================================
 3. EXAMPLES                                     *etc-examples*

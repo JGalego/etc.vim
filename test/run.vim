@@ -357,9 +357,14 @@ endfunc
 
 func! Test_unsupported() abort
   if has('nvim') | return | endif
-  let out = system(join(map([v:progpath, '-X', '-u', 'NONE', '-i', 'NONE', '-n', '-es', '--cmd', 'set rtp^=' . fnameescape(s:root),
-        \ '-c', 'set compatible', '-c', 'runtime plugin/etc.vim',
-        \ '-c', 'try | exe "Etc" | catch | let m = v:exception | endtry', '-c', 'verbose echo m maparg("g.", "n")', '-c', 'qa!'], 'shellescape(v:val)')))
+  let [script, answer] = [tempname(), tempname()]
+  " in a file: not every shell leaves quotes and bars alone
+  call writefile(['exe "set rtp^=" . fnameescape(' . string(s:root) . ')', 'set compatible', 'runtime plugin/etc.vim',
+        \ 'try | exe "Etc" | catch | let m = v:exception | endtry', 'call writefile([m, maparg("g.", "n")], ' . string(answer) . ')', 'qa!'], script)
+  call system(join(map([v:progpath, '-X', '-u', 'NONE', '-i', 'NONE', '-n', '-es', '-S', script], 'shellescape(v:val)')))
+  let out = filereadable(answer) ? join(readfile(answer), "\n") : ''
+  call delete(script)
+  call delete(answer)
   call Is('says what is missing', out =~# "etc: this needs 'nocompatible'" && out =~# ':Etc', 1)
 endfunc
 
@@ -477,8 +482,10 @@ func! Test_shell() abort
     call Type(keys)
     call Type("g.G\<CR>")
     let commands = filter(split(execute('Etc>q'), "\n"), 'v:val =~# "FILE$"')
-    call Is(':Etc> finds ' . (sed ==# '' ? 'no sed' : sed), [len(commands), commands[0] ==# @q, sed ==# '' || @q ==# 'sed -E ' . shellescape(sed) . ' FILE'], [1 + (sed !=# ''), 1, 1])
-    for command in commands
+    let quoted = "'" . substitute(sed, "'", "'\\\\''", 'g') . "'"
+    call Is(':Etc> finds ' . (sed ==# '' ? 'no sed' : sed), [len(commands), commands[0] ==# @q, sed ==# '' || @q ==# 'sed -E ' . quoted . ' FILE'], [1 + (sed !=# ''), 1, 1])
+    " they are for a Unix shell, cmd.exe cannot run them
+    for command in has('win32') ? [] : commands
       call writefile(lines, file)
       let command = substitute(command, '^n\=vim', escape(shellescape(v:progpath), '\&'), '')
       let out = systemlist(substitute(command, 'FILE$', file, ''))
