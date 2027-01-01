@@ -147,7 +147,7 @@ let s:EVERYWHERE = [
       \ ]
 
 func! s:sed(texts, Hunks) abort
-  if stridx(s:keys, "line('.')") >= 0 | return '' | endif
+  if stridx(s:keys, "\<C-r>=line('.')") >= 0 | return '' | endif
   let known = map(copy(a:texts), '[v:val, s:becomes(v:val, 1)]')
   if join(map(copy(known), 'v:val[1]'), '') =~# "\n" | return '' | endif
   let changed = filter(copy(known), 'v:val[0] !=# v:val[1]')

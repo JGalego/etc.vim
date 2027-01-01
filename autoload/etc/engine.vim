@@ -29,6 +29,8 @@ let s:cpo_save = &cpoptions
 set cpoptions&vim
 
 let s:FAR = 9999
+" how the keys of a number that follows the line number begin
+let s:COUNTS = "\<C-r>=line('.')"
 let s:here = expand('<sfile>:p:h')
 
 " Options and state {{{1
@@ -78,8 +80,9 @@ func! s:run(keys, text, col, lnum) abort
   call setreg('"', '')
   call cursor(2, a:col + 1)
   let g:etc_ok = 0
-  let keys = stridx(a:keys, "line('.')") < 0 ? a:keys
-        \ : substitute(a:keys, "line('\\.')", a:lnum, 'g')
+  " the line number of a number that counts, not one that was typed as text
+  let keys = stridx(a:keys, s:COUNTS) < 0 ? a:keys
+        \ : substitute(a:keys, "\\C\x12=\\zsline('\\.')", a:lnum, 'g')
   try
     exe 'normal! ' . keys . ":let g:etc_ok = 1\<CR>"
   catch
@@ -1933,7 +1936,7 @@ endfunc
 func! etc#engine#apply(keys, targets) abort
   let [changes, skipped] = [[], []]
   " s:run() without the frills: this may have to do a great many lines
-  let simple = stridx(a:keys, "line('.')") < 0
+  let simple = stridx(a:keys, s:COUNTS) < 0
   let command = 'normal! ' . a:keys . ":let g:etc_ok = 1\<CR>"
   call s:load('')
   let s:loaded = "\x01"

@@ -688,6 +688,13 @@ func! Test_wrong_encoding() abort
   call Is('bytes that are not text are left alone', [Lines(), out =~# 'not valid utf-8'], [["caf\xe9 one;", "th\xe9 two", 'plain'], 1])
 endfunc
 
+func! Test_line_of_text() abort
+  call Fresh(['a', 'b', 'c'])
+  call Type("A = line('.')\<Esc>")
+  %Etc!
+  call Is("line('.') typed as text is text", Lines(), ["a = line('.')", "b = line('.')", "c = line('.')"])
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
