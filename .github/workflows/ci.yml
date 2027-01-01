@@ -46,8 +46,9 @@ jobs:
       - shell: bash
         run: |
           vim='${{ steps.vim.outputs.executable }}'
-          if [ "$RUNNER_OS" = Windows ]; then export TMPDIR="${RUNNER_TEMP//\\//}"; fi
-          make test VIM="${vim//\\//} ${{ matrix.neovim && '--headless' || '' }}"
+          out=()
+          if [ "$RUNNER_OS" = Windows ]; then out=(OUT="${RUNNER_TEMP//\\//}/etc-vim"); fi
+          make test VIM="${vim//\\//} ${{ matrix.neovim && '--headless' || '' }}" "${out[@]}"
 
   lint:
     runs-on: ubuntu-latest
