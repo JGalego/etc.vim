@@ -159,9 +159,15 @@ func! s:render() abort
   endif
 endfunc
 
+" The lines on the screen.  Without one, an old Vim has no last line to give.
+func! s:shown() abort
+  let [first, last] = [line('w0'), line('w$')]
+  return range(first, last >= first ? last : min([line('$'), first + winheight(0) - 1]))
+endfunc
+
 " No use in a preview that shows nothing.
 func! s:show_change() abort
-  if empty(filter(range(line('w0'), line('w$')), 'get(s:marks, v:val, [""])[0] ==# "EtcChange"')) && !empty(s:kept)
+  if empty(filter(s:shown(), 'get(s:marks, v:val, [""])[0] ==# "EtcChange"')) && !empty(s:kept)
     call s:go(s:kept[0][0])
   endif
 endfunc
@@ -268,7 +274,7 @@ endfunc
 func! s:mark() abort
   call s:unmark()
   let todo = {}
-  for l in range(line('w0'), line('w$'))
+  for l in s:shown()
     if has_key(s:marks, l)
       let mark = s:marks[l]
       if !has_key(todo, mark[0]) | let todo[mark[0]] = [] | endif
