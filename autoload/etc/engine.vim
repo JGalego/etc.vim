@@ -2001,7 +2001,12 @@ func! etc#engine#main(in, out) abort
       let json = json_encode({'error': 'there is text here that is not valid ' . &encoding})
     endif
   catch
-    let json = json_encode({'error': v:exception . ' at ' . v:throwpoint})
+    try
+      let json = json_encode({'error': v:exception . ' at ' . v:throwpoint})
+    catch
+      " Neovim will not encode such text, not even to complain about it
+      let json = json_encode({'error': 'there is text here that is not valid ' . &encoding})
+    endtry
   endtry
   call writefile([json], a:out)
 endfunc
@@ -2010,7 +2015,8 @@ func! s:work(job) abort
   let defaults = map(copy(a:job.options), 'eval("&" . v:key)')
   set nomodeline noswapfile report=99999 belloff=all nojoinspaces textwidth=0
   set noautoindent nosmartindent nocindent undolevels=1000
-  exe 'silent noautocmd edit ++ff=unix ++bad=keep ' . fnameescape(a:job.text)
+  " as it was written: to guess at an encoding would change the text
+  exe 'silent noautocmd edit ++ff=unix ++bad=keep ++enc=' . &encoding . ' ' . fnameescape(a:job.text)
   let now = getline(1, '$')
   let seen = []
   if has_key(a:job, 'hints')

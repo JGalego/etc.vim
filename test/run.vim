@@ -681,6 +681,13 @@ func! Test_cannot_start() abort
   call Is('a Vim that is not there', [Lines(), out =~# 'etc: cannot start /nonexistent/vim'], [['a;', 'b'], 1])
 endfunc
 
+func! Test_wrong_encoding() abort
+  call Fresh(["caf\xe9 one", "th\xe9 two", 'plain'])
+  call Type("A;\<Esc>")
+  let out = execute('%Etc!', '')
+  call Is('bytes that are not text are left alone', [Lines(), out =~# 'not valid utf-8'], [["caf\xe9 one;", "th\xe9 two", 'plain'], 1])
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
