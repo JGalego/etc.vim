@@ -1811,6 +1811,10 @@ func! s:shape(text) abort
   return substitute(substitute(a:text, "[A-Za-z0-9_\x80-\xff]\\+", 'w', 'g'), '\s\+', ' ', 'g')
 endfunc
 
+func! s:content(text) abort
+  return substitute(a:text, "[^A-Za-z0-9\x80-\xff]", '', 'g')
+endfunc
+
 " How unlike the examples is what happened to this line?
 func! s:strange(B, A, sigs) abort
   if a:B ==# a:A | return 3 | endif
@@ -1879,16 +1883,27 @@ func! s:rank(cands, ex, targets, hints) abort
   let few = min([8, len(sample)])
   let marks = s:punctuation(a:ex)
   let kin = map(range(few), 'empty(filter(copy(marks), "stridx(sample[" . v:val . "][0], v:val) < 0"))')
+  " did the examples keep all their letters and digits?  Then so must the rest.
+  let keeps = empty(filter(copy(a:ex), 's:content(v:val.B) !=# s:content(v:val.A)'))
+  let idioms = map(copy(s:IDIOMS), '":" . v:val[0] . "\<CR>"')
   for c in choices
     let c.score = c.cost - min([c.votes - 1, 8]) / 2
     if !empty(sample)
       " a beep is bad, but not as bad as making a mess; and on a line of
-      " another kind it is just what we want
+      " another kind it is just what we want.  So it is where an idiom finds
+      " nothing to do.
+      let idiom = !empty(filter(copy(c.twins), 'index(idioms, v:val) >= 0'))
       let odd = 0
       for i in range(few)
-        let odd += type(c.outs[i]) == type('') ? 5 * s:strange(sample[i][0], c.outs[i], sigs) : kin[i] ? 12 : 2
+        if type(c.outs[i]) != type('')
+          let odd += kin[i] && !idiom ? 12 : 2
+        else
+          let odd += 5 * s:strange(sample[i][0], c.outs[i], sigs)
+          let odd += keeps && s:content(sample[i][0]) !=# s:content(c.outs[i]) ? 30 : 0
+        endif
       endfor
-      let c.score += odd / few
+      " a line that goes wrong counts as much among many as among few
+      let c.score += odd / min([few, 2])
     endif
     for h in a:hints
       let c.score -= s:holds(c.keys, [{'B': h[0], 'A': h[1], 'col': h[2], 'lnum': h[3]}]) ? 16 : 0

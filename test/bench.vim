@@ -20,7 +20,7 @@ func! Bench() abort
       if !empty($ETC_ONLY) && name !~# $ETC_ONLY | continue | endif
       let examples = map(range(n), '[pairs[v:val][0], pairs[v:val][1], 0, v:val + 1]')
       let targets = map(range(n, len(pairs) - 1), '[pairs[v:val][0], v:val + 1]')
-      let want = map(range(n, len(pairs) - 1), '[v:val + 1, split(pairs[v:val][1], "\n", 1)]')
+      let want = map(filter(range(n, len(pairs) - 1), 'pairs[v:val][0] !=# pairs[v:val][1]'), '[v:val + 1, split(pairs[v:val][1], "\n", 1)]')
       let r = etc#engine#solve(examples, targets, [], {'budget': budget})
       let total += 1
       let ms += r.stats.ms

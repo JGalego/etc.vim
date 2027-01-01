@@ -635,6 +635,25 @@ func! Test_odd_text() abort
   call Is('multibyte text', Lines(), ['«café»', '«thé»', '«crème brûlée»'])
 endfunc
 
+func! Test_careful_guess() abort
+  call Fresh(['x = 1  ', 'y = 2  ', 'z = 3', 'w = 4   '])
+  call Type('$xx')
+  %Etc!
+  call Is('blanks at the end go and nothing else does', Lines(), ['x = 1', 'y = 2', 'z = 3', 'w = 4'])
+  call Fresh(['x = 1  ', 'y = 2  ', 'z = 3'])
+  call Type('$xx')
+  %Etc!
+  call Is('also with fewer lines to go by', Lines(), ['x = 1', 'y = 2', 'z = 3'])
+  call Fresh(['a = 1;', 'b = 2', 'c = 3;'])
+  call Type('$x')
+  %Etc!
+  call Is('a line without the semicolon keeps its last character', Lines(), ['a = 1', 'b = 2', 'c = 3'])
+  call Fresh(['foo(a, b)', 'quux(first, second)', '  g(n + 1, m)', 'bar(x, y)', 'baz(p, q)'])
+  call Type("f(lcwctx\<Esc>")
+  %Etc!
+  call Is('a line that goes wrong counts as much among many', Lines(), ['foo(ctx, b)', 'quux(ctx, second)', '  g(ctx, m)', 'bar(ctx, y)', 'baz(ctx, q)'])
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])

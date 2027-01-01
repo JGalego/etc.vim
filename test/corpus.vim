@@ -1,7 +1,8 @@
 " Everyday repetitive edits: [name, [[before, after], ...]]
 "
 " The benchmark shows etc.vim the first one or two pairs and asks it to work out
-" the rest.  "\n" in an after means the line became several lines.
+" the rest.  "\n" in an after means the line became several lines.  A pair that
+" is the same twice is a line to leave alone.
 
 let g:corpus = [
 \ ['quote a word',            [['apple', '"apple"'], ['fig', '"fig"'], ['blackcurrant', '"blackcurrant"'], ['kiwi', '"kiwi"']]],
@@ -59,6 +60,8 @@ let g:corpus = [
 \ ['go error check',          [['a()', "if err := a(); err != nil {\n\treturn err\n}"], ['bb(1)', "if err := bb(1); err != nil {\n\treturn err\n}"], ['c.d()', "if err := c.d(); err != nil {\n\treturn err\n}"]]],
 \ ['label from field',        [['first_name', 'first_name: "First Name"'], ['zip', 'zip: "Zip"'], ['home_phone_number', 'home_phone_number: "Home Phone Number"']]],
 \ ['accents survive',         [['café au lait', '«café au lait»'], ['thé', '«thé»'], ['crème brûlée', '«crème brûlée»']]],
+\ ['strip trailing blanks',   [['x = 1  ', 'x = 1'], ['y = 2  ', 'y = 2'], ['z = 3', 'z = 3'], ['w = 4   ', 'w = 4']]],
+\ ['first argument of four',  [['foo(a, b)', 'foo(ctx, b)'], ['quux(first, second)', 'quux(ctx, second)'], ['  g(n + 1, m)', '  g(ctx, m)'], ['bar(x, y)', 'bar(ctx, y)']]],
 \ ]
 
 " Written once the engine had been tuned on g:corpus.  Its first score was 25/35
