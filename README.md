@@ -114,9 +114,9 @@ No. It is a search, it runs on your machine, and it works offline.
 
 There are relatives. [dmacro.vim](https://github.com/tani/dmacro.vim) replays keys that you typed twice in a row. [nextedit.nvim](https://github.com/zenodea/nextedit.nvim) has a language model predict your next edit. [exform](https://github.com/ingrid-owusu/exform) learns from before and after examples on the command line. [SMARTedit](https://homes.cs.washington.edu/~pedrod/papers/ywimc.html) was a research editor that learned from demonstrations. If you know of another, please [open an issue](https://github.com/JGalego/etc.vim/issues).
 
-> Why does it not learn from `J` or `dd`?
+> Why does it not learn from `dd`?
 
-It compares a line before and after your edit. With `dd` there is no line after, and with `J` there are two before.
+It compares a line before and after your edit. With `dd` there is no line after.
 
 > Why does it refuse my encrypted file?
 
