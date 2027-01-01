@@ -1,9 +1,9 @@
 " etc.vim - you do the first one, Vim does the rest
 "
-" This is the part that runs in your Vim.  It does not watch you type: there
-" are no autocommands and no timers.  When asked, it hands a copy of the buffer
-" and its undo history to a child Vim (autoload/etc/engine.vim), shows what
-" comes back, and changes the lines you agree to.
+" This is the part that runs in your Vim.  It does not watch you type: nothing
+" runs until you ask, and there are no timers.  When asked, it hands a copy of
+" the buffer and its undo history to a child Vim (autoload/etc/engine.vim),
+" shows what comes back, and changes the lines you agree to.
 
 let s:cpo_save = &cpoptions
 set cpoptions&vim
@@ -24,6 +24,13 @@ func! etc#start() abort
   let s:fresh = 1
   let s:register = v:register =~# '^\a$' ? v:register : ''
   set operatorfunc=etc#operator
+  " if it is given up, then . is still about the last time
+  if exists('##ModeChanged')
+    augroup etc
+      autocmd!
+      autocmd ModeChanged no*:n,no*:ni* ++once let s:fresh = 0
+    augroup END
+  endif
   return 'g@'
 endfunc
 

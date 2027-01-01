@@ -695,6 +695,22 @@ func! Test_line_of_text() abort
   call Is("line('.') typed as text is text", Lines(), ["a = line('.')", "b = line('.')", "c = line('.')"])
 endfunc
 
+func! Test_cancelled_operator() abort
+  call Fresh(['apple', 'fig', 'kiwi', '', 'plum', 'pear', '', 'date'])
+  call Type("A;\<Esc>")
+  " the tests type in Ex mode, where Vim does not say that the mode changed, and
+  " all in one go, as in Test_operator()
+  if exists('##ModeChanged')
+    call Type("g.ip\<CR>5Gg.\<Esc>:doautocmd <nomodeline> ModeChanged no:n\<CR>5G.")
+    call Is('. repeats after a g. that was given up', Lines(), ['apple;', 'fig;', 'kiwi;', '', 'plum;', 'pear;', '', 'date'])
+  endif
+  " a search for a motion is not giving up
+  call Fresh(['apple', 'fig', 'kiwi', 'end'])
+  call Type("A;\<Esc>")
+  call Type("g./end\<CR>\<CR>")
+  call Is('g. with a search', Lines(), ['apple;', 'fig;', 'kiwi;', 'end'])
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
