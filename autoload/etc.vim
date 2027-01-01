@@ -216,7 +216,8 @@ func! s:perform(choice, register, done) abort
   let s:lesson.texts = map(used, 'getline(v:val)')
   for [lnum, lines] in reverse(copy(changes))
     if empty(lines)
-      exe 'silent keepjumps ' . lnum . 'delete _'
+      " not :delete, that takes a whole closed fold
+      call deletebufline('%', lnum)
       continue
     endif
     call setline(lnum, lines[0])

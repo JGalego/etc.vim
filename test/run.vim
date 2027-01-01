@@ -630,6 +630,17 @@ func! Test_odd_text() abort
   call Is('multibyte text', Lines(), ['«café»', '«thé»', '«crème brûlée»'])
 endfunc
 
+func! Test_folds() abort
+  for fold in ['4,7', '2,3']
+    call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
+    setlocal foldmethod=manual foldenable
+    call Type("Js: \<Esc>")
+    exe fold . 'fold'
+    call Type("g.G\<CR>")
+    call Is('joining lines takes nothing else from a closed fold, ' . fold, Lines(), ['name: Ada', 'born: 1815', 'work: maths', 'died: 1852', 'tail'])
+  endfor
+endfunc
+
 func! Test_control_characters() abort
   let [dir, cwd] = [tempname(), getcwd()]
   call mkdir(dir)
