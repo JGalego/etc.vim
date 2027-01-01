@@ -212,6 +212,7 @@ func! Test_docs() abort
   call map(said, 'substitute(v:val, "^etc: \\| $", "", "g")')
   let text = substitute(join(doc, ' '), '\s\+', ' ', 'g')
   call Is('every message is explained in the help', [len(said) > 10, filter(said, 'stridx(text, v:val) < 0')], [1, []])
+  call Is('also the ones that are not sentences', filter(["'modifiable' is off", 'interrupted'], 'index(doc, v:val) < 0'), [])
   call Is('the help fits in 78 columns', filter(copy(doc), 'strdisplaywidth(v:val) > 78'), [])
 endfunc
 

@@ -324,6 +324,12 @@ the child Vim died: {vim}
 this needs {feature}
         This Vim cannot run the plugin.  |:version| lists what it can do.
 
+'modifiable' is off
+        The buffer cannot be changed, see |'modifiable'|.
+
+interrupted
+        You pressed |CTRL-C| during the search.  Nothing was changed.
+
 you turned down all my ideas
         Ask again to see them once more, or edit another line, so that there
         is more to go by.  See |etc_x|.
