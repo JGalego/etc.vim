@@ -26,7 +26,8 @@ jobs:
         neovim: [false]
         version: [v8.2.5172, v9.0.2190, nightly]
         include:
-          - {os: ubuntu-latest, neovim: false, version: v8.2.0000}
+          # 8.2.0000 does not build with a newer compiler
+          - {os: ubuntu-22.04, neovim: false, version: v8.2.0000}
           - {os: windows-latest, neovim: false, version: stable}
           - {os: windows-latest, neovim: true, version: stable}
           - {os: ubuntu-latest, neovim: true, version: v0.9.5}
@@ -41,7 +42,12 @@ jobs:
         with:
           neovim: ${{ matrix.neovim }}
           version: ${{ matrix.version }}
-      - run: make test VIM="${{ steps.vim.outputs.executable }} ${{ matrix.neovim && '--headless' || '' }}"
+      # a shell would eat the backslashes of a Windows path
+      - shell: bash
+        run: |
+          vim='${{ steps.vim.outputs.executable }}'
+          if [ "$RUNNER_OS" = Windows ]; then export TMPDIR="${RUNNER_TEMP//\\//}"; fi
+          make test VIM="${vim//\\//} ${{ matrix.neovim && '--headless' || '' }}"
 
   lint:
     runs-on: ubuntu-latest
