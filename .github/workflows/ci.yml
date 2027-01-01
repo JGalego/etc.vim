@@ -26,6 +26,9 @@ jobs:
         neovim: [false]
         version: [v8.2.5172, v9.0.2190, nightly]
         include:
+          - {os: ubuntu-latest, neovim: false, version: v8.2.0000}
+          - {os: windows-latest, neovim: false, version: stable}
+          - {os: windows-latest, neovim: true, version: stable}
           - {os: ubuntu-latest, neovim: true, version: v0.9.5}
           - {os: ubuntu-latest, neovim: true, version: stable}
           - {os: ubuntu-latest, neovim: true, version: nightly}
