@@ -35,6 +35,7 @@ func! etc#preview#choose(result, Ask) abort
   let s:hidden = &l:bufhidden
   let s:fixed = exists('+winfixbuf') && &l:winfixbuf
   let s:laststatus = &laststatus
+  let s:cmdheight = &cmdheight
   try
     call s:enter()
     call s:render()
@@ -60,7 +61,9 @@ func! s:enter() abort
   let syntax = &l:syntax
   let lang = s:treesitter(s:buf)
 
+  " the program goes in the status line, and the prompt must not cover it
   if &laststatus < 2 | set laststatus=2 | endif
+  if &cmdheight < 1 | set cmdheight=1 | endif
   setlocal bufhidden=hide
   if s:fixed | setlocal nowinfixbuf | endif
   noautocmd keepalt keepjumps hide enew
@@ -89,6 +92,7 @@ func! s:leave() abort
   let &l:bufhidden = s:hidden
   if s:fixed | setlocal winfixbuf | endif
   if &laststatus != s:laststatus | let &laststatus = s:laststatus | endif
+  if &cmdheight != s:cmdheight | let &cmdheight = s:cmdheight | endif
   call winrestview(s:view)
 endfunc
 

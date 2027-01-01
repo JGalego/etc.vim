@@ -711,6 +711,26 @@ func! Test_cancelled_operator() abort
   call Is('g. with a search', Lines(), ['apple;', 'fig;', 'kiwi;', 'end'])
 endfunc
 
+func! Test_no_command_line() abort
+  " 0.9.5 crashes on any :echo without a terminal when 'cmdheight' is 0
+  if !has('nvim-0.10') | return | endif
+  call Fresh(['apple', 'fig'])
+  set cmdheight=0
+  let g:seen = []
+  augroup test_cmdheight
+    autocmd OptionSet cmdheight call add(g:seen, &cmdheight)
+  augroup END
+  try
+    call Type("A;\<Esc>")
+    call Type("g.G\<CR>")
+    call Is("with 'cmdheight' 0 there is room for the prompt, and it is put back", [g:seen, &cmdheight, Lines()], [[1, 0], 0, ['apple;', 'fig;']])
+  finally
+    autocmd! test_cmdheight
+    set cmdheight=1
+    unlet! g:seen
+  endtry
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
