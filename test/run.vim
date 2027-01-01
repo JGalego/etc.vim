@@ -717,14 +717,17 @@ func! Test_no_command_line() abort
   if !has('nvim-0.10') | return | endif
   call Fresh(['apple', 'fig'])
   set cmdheight=0
+  setlocal syntax=etctest
   let g:seen = []
+  " the preview sets the syntax of the buffer it shows: look around then
+  " ('OptionSet' says nothing while the tests are being loaded)
   augroup test_cmdheight
-    autocmd OptionSet cmdheight call add(g:seen, &cmdheight)
+    autocmd Syntax etctest call add(g:seen, &cmdheight)
   augroup END
   try
     call Type("A;\<Esc>")
     call Type("g.G\<CR>")
-    call Is("with 'cmdheight' 0 there is room for the prompt, and it is put back", [g:seen, &cmdheight, Lines()], [[1, 0], 0, ['apple;', 'fig;']])
+    call Is("with 'cmdheight' 0 there is room for the prompt, and it is put back", [g:seen, &cmdheight, Lines()], [[1], 0, ['apple;', 'fig;']])
   finally
     autocmd! test_cmdheight
     set cmdheight=1
