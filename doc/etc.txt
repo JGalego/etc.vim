@@ -222,8 +222,8 @@ It cannot learn from lines that were deleted.
 
 A program is found and checked in a Vim without your mappings and settings.
 What |g.| does itself is therefore what you saw.  A stored macro runs in your
-Vim: a mapping in Insert mode can change what it does, and with 'indentexpr' or
-'cindent' a macro that adds lines may be indented twice.
+Vim: a mapping in Insert mode can change what it does, and with 'indentexpr'
+or 'cindent' a macro that adds lines may be indented twice.
 
 ==============================================================================
 7. SETTINGS                                     *etc-settings*
