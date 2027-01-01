@@ -29,6 +29,8 @@ let s:cpo_save = &cpoptions
 set cpoptions&vim
 
 let s:FAR = 9999
+" how far f, t, F and T look
+let s:SIGHT = 2000
 " how the keys of a number that follows the line number begin
 let s:COUNTS = "\<C-r>=line('.')"
 let s:here = expand('<sfile>:p:h')
@@ -263,9 +265,9 @@ endfunc
 
 " Everything the search needs to know about one example.
 "   legal  text -> estimated cost to go
-"   cuts   untouched tail -> where in A that tail may resume
+"   cuts   where in A an untouched tail of B may resume, see s:resume()
 func! s:study(B, A, col, lnum) abort
-  let ex = {'B': a:B, 'A': a:A, 'col': a:col, 'lnum': a:lnum, 'legal': {}, 'cuts': {}, 'need': ''}
+  let ex = {'B': a:B, 'A': a:A, 'col': a:col, 'lnum': a:lnum, 'legal': {}, 'cuts': [], 'need': ''}
   let nb = s:norm(a:B)
   let ex.nb = nb
   let ex.cased = 0
@@ -285,9 +287,7 @@ func! s:study(B, A, col, lnum) abort
     call s:legal(ex, a:A, 0)
     for [i1, i2, j1, j2] in reverse(copy(hunks))
       " the matched run after this hunk
-      for j in range(j2, end[1])
-        call s:cut(ex, strpart(a:B, j), i2 + j - j2)
-      endfor
+      call add(ex.cuts, [j2, end[1], i2 - j2])
       call s:legal(ex, strpart(a:A, 0, i2) . strpart(a:B, j2), togo)
       let ins = strpart(a:A, i1, i2 - i1)
       let del = strpart(a:B, j1, j2 - j1)
@@ -309,9 +309,7 @@ func! s:study(B, A, col, lnum) abort
       endfor
       let end = [i1, j1]
     endfor
-    for j in range(0, end[1])
-      call s:cut(ex, strpart(a:B, j), j)
-    endfor
+    call add(ex.cuts, [0, end[1], 0])
   endfor
   let ex.needn = s:norm(ex.need)
   return ex
@@ -323,12 +321,22 @@ func! s:legal(ex, text, togo) abort
   endif
 endfunc
 
-func! s:cut(ex, tail, i) abort
-  if !has_key(a:ex.cuts, a:tail)
-    let a:ex.cuts[a:tail] = [a:i]
-  elseif index(a:ex.cuts[a:tail], a:i) < 0
-    call add(a:ex.cuts[a:tail], a:i)
+" Where in A the text after an edit may resume, when {tail} of B is left
+" untouched.  Each of the cuts [from, to, shift] says that a tail starting at
+" byte j of B, from <= j <= to, may resume at byte j + shift of A.  Kept like
+" this, a long line costs no more than a short one.
+func! s:resume(ex, tail) abort
+  let out = []
+  let j = len(a:ex.B) - len(a:tail)
+  if j < 0 || strpart(a:ex.B, j) !=# a:tail
+    return out
   endif
+  for [from, to, shift] in a:ex.cuts
+    if j >= from && j <= to && index(out, j + shift) < 0
+      call add(out, j + shift)
+    endif
+  endfor
+  return out
 endfunc
 
 " Text with case and word separators ignored: the shape a name keeps when it
@@ -388,8 +396,9 @@ func! s:motions(T, c) abort
     if at + n < len(chars) | let m[pre . 'l'] = chars[at + n][0] | endif
     if at - n >= 0         | let m[pre . 'h'] = chars[at - n][0] | endif
   endfor
+  " nobody aims at something thousands of characters away
   let seen = {}
-  for i in range(at + 1, len(chars) - 1)
+  for i in range(at + 1, min([len(chars), at + s:SIGHT]) - 1)
     let [p, ch] = chars[i]
     let n = get(seen, ch, 0) + 1
     let seen[ch] = n
@@ -402,7 +411,7 @@ func! s:motions(T, c) abort
     endif
   endfor
   let seen = {}
-  for i in range(at - 1, 0, -1)
+  for i in range(at - 1, max([0, at - s:SIGHT]), -1)
     let [p, ch] = chars[i]
     let n = get(seen, ch, 0) + 1
     let seen[ch] = n
@@ -960,13 +969,12 @@ endfunc
 
 " The texts that, typed over [s, e) of {T}, bring example {ex} to a legal text.
 func! s:texts(ex, T, s, e) abort
-  let post = strpart(a:T, a:e)
-  if !has_key(a:ex.cuts, post) || strpart(a:T, 0, a:s) !=# strpart(a:ex.A, 0, a:s)
+  if strpart(a:T, 0, a:s) !=# strpart(a:ex.A, 0, a:s)
     return []
   endif
   let out = []
   let del = strpart(a:T, a:s, a:e - a:s)
-  for i in a:ex.cuts[post]
+  for i in s:resume(a:ex, strpart(a:T, a:e))
     if i > a:s
       let t = strpart(a:ex.A, a:s, i - a:s)
       if t !=# del
@@ -1101,15 +1109,13 @@ func! s:judge(ex, T, s, e, same) abort
       endfor
     endif
   endif
-  if has_key(a:ex.cuts, post)
-    let low = s:FAR
-    for t in s:texts(a:ex, a:T, a:s, a:e)
-      let to = 2 * s:typing(t, a:ex.nb) + get(a:ex.legal, pre . s:reindent(t, pre) . post, s:FAR)
-      if to < low | let low = to | endif
-    endfor
-    if low < s:FAR
-      call add(good, ['c', low])
-    endif
+  let low = s:FAR
+  for t in s:texts(a:ex, a:T, a:s, a:e)
+    let to = 2 * s:typing(t, a:ex.nb) + get(a:ex.legal, pre . s:reindent(t, pre) . post, s:FAR)
+    if to < low | let low = to | endif
+  endfor
+  if low < s:FAR
+    call add(good, ['c', low])
   endif
   return good
 endfunc

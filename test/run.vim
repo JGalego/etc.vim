@@ -742,6 +742,15 @@ func! Test_no_command_line() abort
   endtry
 endfunc
 
+func! Test_long_line() abort
+  let long = join(map(range(6000), '"word" . v:val . ", "'), '')
+  call Fresh([long, long, 'short'])
+  call Type("A;\<Esc>")
+  %Etc!
+  " this used to take time, and memory, as the square of the length
+  call Is('a long line', [getline(2) ==# long . ';', getline(3)], [1, 'short;'])
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
