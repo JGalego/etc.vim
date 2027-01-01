@@ -366,8 +366,12 @@ func! s:child(job, dir) abort
   endif
   let [in, out] = [a:dir . '/in', a:dir . '/out']
   call writefile([json_encode(job)], in)
+  let vim = get(g:, 'etc_progpath', v:progpath)
+  if !executable(vim)
+    return {'error': 'cannot start ' . vim}
+  endif
 
-  let cmd = [get(g:, 'etc_progpath', v:progpath)] + (has('nvim') ? ['--headless'] : ['-v', '-X'])
+  let cmd = [vim] + (has('nvim') ? ['--headless'] : ['-v', '-X'])
         \ + ['-N', '-u', 'NONE', '-i', 'NONE', '-n', '-es',
         \ '--cmd', 'set encoding=' . &encoding,
         \ '-c', 'source ' . fnameescape(s:engine),

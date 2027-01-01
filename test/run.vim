@@ -669,6 +669,18 @@ func! Test_gdefault() abort
   endtry
 endfunc
 
+func! Test_cannot_start() abort
+  call Fresh(['a', 'b'])
+  call Type("A;\<Esc>")
+  let g:etc_progpath = '/nonexistent/vim'
+  try
+    let out = execute('%Etc!', '')
+  finally
+    unlet g:etc_progpath
+  endtry
+  call Is('a Vim that is not there', [Lines(), out =~# 'etc: cannot start /nonexistent/vim'], [['a;', 'b'], 1])
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
