@@ -630,6 +630,22 @@ func! Test_odd_text() abort
   call Is('multibyte text', Lines(), ['«café»', '«thé»', '«crème brûlée»'])
 endfunc
 
+func! Test_control_characters() abort
+  let [dir, cwd] = [tempname(), getcwd()]
+  call mkdir(dir)
+  exe 'cd ' . fnameescape(dir)
+  try
+    let junk = " \r:call mkdir(\"gotcha\")\r"
+    call Fresh(['alpha' . junk, 'beta' . junk, 'gamma' . junk])
+    call Type('0f D')
+    call Type("g.G\<CR>")
+    call Is('text is never run as a command', [Lines(), isdirectory(dir . '/gotcha')], [['alpha', 'beta', 'gamma'], 0])
+  finally
+    exe 'cd ' . fnameescape(cwd)
+    call delete(dir, 'rf')
+  endtry
+endfunc
+
 func! Test_big_buffer() abort
   call Fresh(map(range(1, 20000), '"key" . v:val . " = value" . v:val'))
   call Type("WWC\"\<C-r>\"\"\<Esc>")

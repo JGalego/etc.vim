@@ -1491,7 +1491,8 @@ func! s:substitutions(ex) abort
       if j2 == j1 | continue | endif
       let from = strpart(a:ex[0].B, j1, j2 - j1)
       let to = strpart(a:ex[0].A, i1, i2 - i1)
-      if from =~# "\n" || to =~# "\n" || has_key(seen, from . "\x01" . to) | continue | endif
+      " on a command line a control character is a key: <CR> would run it
+      if from . to =~# '[^[:print:]\t]' || has_key(seen, from . "\x01" . to) | continue | endif
       let seen[from . "\x01" . to] = 1
       let F = escape(from, '/\.*$^~[]')
       let T = escape(to, '/\&~')
