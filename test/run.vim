@@ -166,6 +166,11 @@ func! Test_command() abort
   call Is(':Etc does the paragraph', Lines(), ['let a = 1', 'let b = 2', '', 'var c = 3'])
   call Type('4G@w')
   call Is(':Etc w leaves a macro', Lines()[3], 'let c = 3')
+  call Fresh(['', '', 'head', '', 'apple', 'fig', '', 'plum'])
+  call cursor(5, 1)
+  call Type("A;\<Esc>")
+  Etc!
+  call Is('also when the file starts with blank lines', [Lines(), line('.')], [['', '', 'head', '', 'apple;', 'fig;', '', 'plum'], 6])
 endfunc
 
 func! Test_cpoptions() abort

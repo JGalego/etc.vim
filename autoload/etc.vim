@@ -95,10 +95,11 @@ func! s:matching(first, last, pattern) abort
   return lines
 endfunc
 
-" Are we called by :g?  Vim does not say, but it refuses to do this then.
+" Are we called by :g?  Vim does not say, but it refuses to do this then.  The
+" pattern matches nothing, so that the cursor stays where it is.
 func! s:in_global() abort
   try
-    silent keeppatterns 1,1g/\n\n/
+    silent keeppatterns 1,1g/a\&b/
   catch /^Vim(\a\+):E147/
     return 1
   endtry
