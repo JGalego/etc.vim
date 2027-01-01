@@ -18,13 +18,13 @@ You need Vim 8.2 or later with `+job` and `+persistent_undo`, or Neovim 0.9.5 or
 
 ```sh
 # Vim
-git clone https://github.com/JGalego/etc.vim ~/.vim/pack/etc/start/etc
+git clone --depth 1 https://github.com/JGalego/etc.vim ~/.vim/pack/etc/start/etc
 
 # Neovim
-git clone https://github.com/JGalego/etc.vim ~/.local/share/nvim/site/pack/etc/start/etc
+git clone --depth 1 https://github.com/JGalego/etc.vim ~/.local/share/nvim/site/pack/etc/start/etc
 
 # Pathogen
-git clone https://github.com/JGalego/etc.vim ~/.vim/bundle/etc
+git clone --depth 1 https://github.com/JGalego/etc.vim ~/.vim/bundle/etc
 ```
 
 Then, inside Vim:
