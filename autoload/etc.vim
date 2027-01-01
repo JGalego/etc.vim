@@ -326,8 +326,8 @@ endfunc
 
 " The child {{{1
 
-let s:options = ['autoindent', 'comments', 'expandtab', 'ignorecase', 'iskeyword', 'joinspaces', 'magic', 'matchpairs', 'nrformats',
-      \ 'quoteescape', 'shiftround', 'shiftwidth', 'smartcase', 'softtabstop', 'tabstop', 'tildeop']
+let s:options = ['autoindent', 'comments', 'expandtab', 'gdefault', 'ignorecase', 'iskeyword', 'joinspaces', 'magic', 'matchpairs',
+      \ 'nrformats', 'quoteescape', 'shiftround', 'shiftwidth', 'smartcase', 'softtabstop', 'tabstop', 'tildeop']
 
 func! s:local_options() abort
   let out = {}

@@ -1506,10 +1506,16 @@ func! s:substitutions(ex) abort
   return out
 endfunc
 
+" The keys for a :s.  With 'gdefault' the g flag means the opposite.
+func! s:typed_sub(cmd) abort
+  let cmd = !&gdefault ? a:cmd : a:cmd =~# '/g$' ? a:cmd[:-2] : a:cmd . 'g'
+  return ':' . cmd . "\<CR>"
+endfunc
+
 func! s:all_substitutions(ex) abort
   let out = []
   for [cmd, what, cost] in s:substitutions(a:ex) + map(copy(s:IDIOMS), 'v:val + [14]')
-    let keys = ':' . cmd . "\<CR>"
+    let keys = s:typed_sub(cmd)
     if s:holds(keys, a:ex)
       call add(out, [[['s', keys, what]], s:golf ? 2 * strchars(keys) : cost])
     endif
@@ -1885,7 +1891,7 @@ func! s:rank(cands, ex, targets, hints) abort
   let kin = map(range(few), 'empty(filter(copy(marks), "stridx(sample[" . v:val . "][0], v:val) < 0"))')
   " did the examples keep all their letters and digits?  Then so must the rest.
   let keeps = empty(filter(copy(a:ex), 's:content(v:val.B) !=# s:content(v:val.A)'))
-  let idioms = map(copy(s:IDIOMS), '":" . v:val[0] . "\<CR>"')
+  let idioms = map(copy(s:IDIOMS), 's:typed_sub(v:val[0])')
   for c in choices
     let c.score = c.cost - min([c.votes - 1, 8]) / 2
     if !empty(sample)

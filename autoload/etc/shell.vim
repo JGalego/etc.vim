@@ -96,7 +96,7 @@ func! s:setting(name, value) abort
   if exists('+' . a:name) && type(eval('&' . a:name)) == type('')
     return a:name . '=' . escape(a:value, ' \|"')
   endif
-  return index(['autoindent', 'expandtab', 'ignorecase', 'joinspaces', 'magic', 'shiftround', 'smartcase', 'tildeop'], a:name) < 0
+  return index(['autoindent', 'expandtab', 'gdefault', 'ignorecase', 'joinspaces', 'magic', 'shiftround', 'smartcase', 'tildeop'], a:name) < 0
         \ ? a:name . '=' . a:value : (a:value ? '' : 'no') . a:name
 endfunc
 

@@ -654,6 +654,21 @@ func! Test_careful_guess() abort
   call Is('a line that goes wrong counts as much among many', Lines(), ['foo(ctx, b)', 'quux(ctx, second)', '  g(ctx, m)', 'bar(ctx, y)', 'baz(ctx, q)'])
 endfunc
 
+func! Test_gdefault() abort
+  set gdefault
+  try
+    call Fresh(['a-b-c', 'd-e-f', 'g-h-i'])
+    call Type(":s/-/_/\<CR>")
+    call Type("\"qg.j\<CR>")
+    call Type('3G@q')
+    call Is("with 'gdefault' the macro does what the preview showed", Lines(), ['a_b_c', 'd_e_f', 'g_h_i'])
+    let out = execute('Etc>')
+    call Is('and the shell is told', out =~# "sed -E 's/-/_/g' FILE" && out =~# 'set gdefault|', 1)
+  finally
+    set nogdefault
+  endtry
+endfunc
+
 func! Test_folds() abort
   for fold in ['4,7', '2,3']
     call Fresh(['name', '  Ada', 'born', '  1815', 'work', '  maths', 'died', '  1852', 'tail'])
