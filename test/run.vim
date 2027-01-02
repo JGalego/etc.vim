@@ -526,6 +526,33 @@ func! Test_golf() abort
   call Is('and says what it means', out =~# 'replace what is inside the "quotes" with "bye"', 1)
 endfunc
 
+" $ETC_TRACE writes the search down and changes nothing about it
+func! Test_trace() abort
+  let file = tempname()
+  let got = []
+  try
+    for to in ['', file]
+      let $ETC_TRACE = to
+      call Fresh(['apple', 'fig', 'kiwi'])
+      call Type("A;\<Esc>")
+      call Type("g.G\<CR>")
+      call add(got, [Lines(), b:etc_done.programs])
+      if to ==# ''
+        call Is('no trace unless asked for', filereadable(file), 0)
+      endif
+    endfor
+  finally
+    let $ETC_TRACE = ''
+  endtry
+  call Is('the same result with a trace', got[1], got[0])
+  let t = json_decode(readfile(file)[-1])
+  call delete(file)
+  call Is('the trace is of that search', [t.before, t.after, t.chosen], ['apple', 'apple;', got[1][1][0].keys])
+  call Is('it has the steps that were tried', [len(t.nodes) > 1, len(t.tries) > 0, t.presses >= t.tries[-1][7]], [1, 1, 1])
+  call Is('and the programs that work', [index(t.programs, t.chosen) >= 0, !empty(t.exact)], [1, 1])
+  call add(s:log, '        search ended by: ' . t.stopped)
+endfunc
+
 func! Test_unrelated_edit() abort
   call Fresh(['tpyo', '', '', '', '', 'red', 'green', 'blue'])
   call Type('lxp')

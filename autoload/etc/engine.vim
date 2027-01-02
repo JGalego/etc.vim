@@ -24,6 +24,9 @@
 "    guess, and two programs that treat them alike are the same guess.
 "
 " Costs are in half keystrokes.
+"
+" With $ETC_TRACE naming a file, the search also notes what it tries, and
+" autoload/etc/trace.vim writes it down there.  Without, it does neither.
 
 let s:cpo_save = &cpoptions
 set cpoptions&vim
@@ -52,6 +55,9 @@ func! s:reset(opts) abort
   let s:ucache  = {}
   let s:loaded  = "\x01"
   let s:execs   = 0
+  let s:tracing = $ETC_TRACE !=# ''
+  " keys pressed that s:execs leaves out, counted for the trace only
+  let s:unseen  = 0
 endfunc
 
 " The oracle {{{1
@@ -383,6 +389,7 @@ func! s:motions(T, c) abort
     endif
   endfor
   let s:execs += len(s:VIM_MOTIONS)
+  if s:tracing && a:T =~# '[][(){}]' | let s:unseen += 1 | endif
   let last = s:before(a:T, L)
   let ind = min([match(a:T . 'x', '\S'), last])
   if a:c != 0    | let m['0'] = 0    | endif
@@ -502,6 +509,7 @@ func! s:regions(T, c) abort
     call setline(2, a:T)
     call cursor(2, c + 1)
     exe 'normal! c' . obj . "\<C-v>\x01\<Esc>"
+    if s:tracing | let s:unseen += 1 | endif
     let t = getline(2)
     let p = stridx(t, "\x01")
     if p >= 0 && line('$') == 3
@@ -1366,6 +1374,7 @@ func! s:bump_col(keys, line) abort
   let s:loaded = "\x01"
   call cursor(2, a:line[1] + 1)
   exe 'normal! ' . a:keys
+  if s:tracing | let s:unseen += 1 | endif
   return col('.') - 1
 endfunc
 
@@ -1413,6 +1422,9 @@ func! s:search(ex, peek, deadline, want) abort
         \ + map(copy(a:peek), 'empty(filter(copy(marks), "stridx(a:peek[" . v:key . "][0], v:val) < 0")) ? 8 : 1')
   let start = map(copy(a:ex), '[v:val.B, v:val.col, "", ""]') + map(copy(a:peek), '[v:val[0], get(v:val, 2, 0), "", ""]')
   call s:push(start, 0, -1, [], 0)
+  if s:tracing
+    let [s:trail, s:goals] = [[], []]
+  endif
   let found = []
   let limit = s:FAR
   let deadline = a:deadline
@@ -1434,6 +1446,7 @@ func! s:search(ex, peek, deadline, want) abort
       endfor
       if done
         call add(found, [s:steps(id), node[1]])
+        if s:tracing | call add(s:goals, [id, len(s:trail)]) | endif
         if limit == s:FAR
           let limit = node[1] + a:want.slack
           " the first answer is seldom the best; look around, but not for long
@@ -1451,12 +1464,17 @@ func! s:search(ex, peek, deadline, want) abort
     let list = s:successors(node[0][0][0], node[0][0][1])
     if at >= 0
       call s:follow(id, list[at])
+      if s:tracing | call add(s:trail, [id, list[at], len(s:nodes), s:execs + s:unseen]) | endif
     endif
     if at + 1 < len(list)
       call s:enqueue(max([node[1] + list[at + 1][0] - s:BASE, s:cur]), id, at + 1)
     endif
   endwhile
   let s:expanded += popped
+  if s:tracing
+    let s:took = reltimefloat(reltime(s:t0))
+    let s:stopped = len(found) >= a:want.count ? 'count' : s:cur >= len(s:buckets) ? 'done' : s:cur > limit ? 'cost' : 'time'
+  endif
   return found
 endfunc
 
@@ -1587,7 +1605,8 @@ func! etc#engine#solve(examples, targets, hints, opts) abort
   let s:ex = core
   let subs = s:all_substitutions(ex)
   let want = s:golf ? {'count': 12, 'slack': 6} : {'count': 60, 'slack': 12}
-  let found = subs + s:search(core, s:golf ? [] : s:peek(targets, 3), s:budget, want)
+  let peek = s:golf ? [] : s:peek(targets, 3)
+  let found = subs + s:search(core, peek, s:budget, want)
 
   let cands = []
   let seen = {}
@@ -1612,7 +1631,20 @@ func! etc#engine#solve(examples, targets, hints, opts) abort
   let choices = s:rank(cands, ex, targets, a:hints)
   let stats.execs = s:execs
   let stats.ms = float2nr(reltimefloat(reltime(s:t0)) * 1000)
+  if s:tracing
+    call s:write_trace(core, peek, cands, choices, stats)
+  endif
   return {'choices': choices, 'stats': stats}
+endfunc
+
+" Hand the notes over, now that there is no hurry.
+func! s:write_trace(ex, peek, cands, choices, stats) abort
+  exe 'source ' . fnameescape(s:here . '/trace.vim')
+  call etc#trace#write($ETC_TRACE, {'ex': a:ex, 'peek': a:peek, 'nodes': s:nodes, 'trail': s:trail, 'goals': s:goals,
+        \ 'ms': float2nr(s:took * 1000), 'stopped': s:stopped, 'stats': a:stats,
+        \ 'programs': map(copy(a:cands), 'v:val.keys'), 'ideas': s:ideas, 'sample': s:sample,
+        \ 'returned': map(copy(a:choices), 'v:val.keys')},
+        \ {'run': function('s:run'), 'keys_of': function('s:keys_of')})
 endfunc
 
 " Several lines became one.  Join them first, and go on from there.
@@ -1926,6 +1958,9 @@ func! s:rank(cands, ex, targets, hints) abort
     unlet c.outs
   endfor
   call sort(choices, {x, y -> x.score != y.score ? x.score - y.score : x.cost - y.cost})
+  if s:tracing
+    let [s:ideas, s:sample] = [copy(choices), sample]
+  endif
   let out = []
   let start = reltime()
   for c in choices[:7]
