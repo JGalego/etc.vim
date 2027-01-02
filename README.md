@@ -94,6 +94,8 @@ The rest is in `:help etc-settings`.
 
 Your undo history already holds the text before and after your edit. On `g.` a copy of the buffer and of that history goes to a second Vim, which looks for the keys that turn the one into the other. It does not guess what a command would do: it presses the keys and looks. Every program you are shown has been run and gives exactly your edit. Of those, it prefers the ones that are short, that do not beep on your other lines, and that treat them the way you treated the first.
 
+<img src="demo/other-sky.webp" alt="A hidden copy of Vim tries keys until they give exactly your edit" width="100%">
+
 Until you ask, nothing runs: no autocommands, no timers, no key logging. Nothing leaves your machine. The copies are deleted when the search ends.
 
 ## FAQ
