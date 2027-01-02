@@ -72,12 +72,16 @@ endfunc
 
 " Yale Bright Star Catalogue, 5th edition, Hoffleit and Warren 1991: name,
 " right ascension, declination, magnitude and colour, the brightest first.
-func! s:scenes.stars() abort
+func! s:catalogue(script) abort
   let lines = readfile('stars.csv')
-  call delete('build/stars.vim')
-  return {'syntax': 'vim', 'cursor': 1, 'file': 'build/stars.vim',
+  call delete(a:script)
+  return {'syntax': 'vim', 'cursor': 1, 'file': a:script,
         \ 'lines': lines, 'want': map(copy(lines), '"call Star(\"" . substitute(v:val, ",", "\", \"", "") . "\")"'),
         \ 'say': ['Every star you can see, as text', 'You do the first one, Vim does the rest', 'Now it is a script. Run it']}
+endfunc
+
+func! s:scenes.stars() abort
+  return s:catalogue('build/stars.vim')
 endfunc
 
 " What stars left behind, brought to light.
@@ -90,6 +94,88 @@ endfunc
 lua Sky = dofile('sky.lua')
 func! Star(name, data) abort
   call luaeval('Sky.add(_A[1], _A[2])', [a:name, a:data])
+endfunc
+
+" The other film {{{1
+
+" The stars scene once more.  This time its g. writes down what the search did,
+" and the scenes that follow draw that and nothing else.
+func! s:scenes.ask() abort
+  let $ETC_TRACE = fnamemodify('build/ask.trace', ':p')
+  call delete($ETC_TRACE)
+  call delete('build/ask.offered')
+  let scene = s:catalogue('build/ask.vim')
+  let scene.ok = {-> s:traced(scene.want)}
+  let scene.say = ['A list of every star you can see', 'Now do the same to all of them', 'Now run it as a script']
+  return scene
+endfunc
+
+" Is the text right, and is the trace that of the search whose program the
+" preview offered and applied?
+func! s:traced(want) abort
+  let searches = filereadable($ETC_TRACE) ? readfile($ETC_TRACE) : []
+  if len(searches) != 1 || getline(1, '$') !=# a:want
+    return 0
+  endif
+  let trace = json_decode(searches[0])
+  let offered = b:etc_done.programs[0].keys
+  call writefile([json_encode(offered)], 'build/ask.offered')
+  if !s:rivals(trace.ideas)
+    call writefile(['the search found no rival ideas: record again on a quieter machine'], 'build/ask.why')
+    return 0
+  endif
+  return trace.chosen ==# offered && trace.after ==# getline(1) && trace.before ==# readfile('stars.csv', '', 1)[0]
+endfunc
+
+" The film shows where the ideas part, so on some line one of the others has to
+" run and give another text than the first.
+func! s:rivals(ideas) abort
+  for [j, play] in map(copy(a:ideas[0].plays), {j, play -> [j, play]})
+    let want = play[2][-1]
+    for idea in a:ideas[1:]
+      let got = idea.plays[j][2][-1]
+      if want[0] && got[0] && got[1] !=# want[1]
+        return 1
+      endif
+    endfor
+  endfor
+  return 0
+endfunc
+
+" The search that the g. of the ask scene made, drawn in cells like the sky:
+" first from inside, then as a reflection under the stars of its script.
+func! s:drawn(name) abort
+  set laststatus=0 showtabline=0
+  lua Other = dofile('other.lua')
+  exe 'nmap <expr> <Space> <SID>announce('' '', "\<Cmd>lua Other.' . a:name . '()\<CR>")'
+  return {'syntax': 'OFF', 'cursor': 1, 'nonumber': 1, 'lines': [''], 'ok': {-> luaeval('Other.check()')}, 'say': ['', '', '']}
+endfunc
+
+func! s:scenes.inside() abort
+  return s:drawn('inside')
+endfunc
+
+func! s:scenes.rise() abort
+  source build/ask.vim
+  return s:drawn('rise')
+endfunc
+
+" Press {keys} on {line} the way the engine does: [ran, text, column].
+func! Replay(keys, line, col) abort
+  silent %delete _
+  call setline(1, ['x', a:line, 'x'])
+  call setreg('0', '') | call setreg('"', '')
+  call cursor(2, a:col + 1)
+  let g:etc_ok = 0
+  try
+    exe 'normal! ' . a:keys . ":let g:etc_ok = 1\<CR>"
+  catch
+    return [0, '', 0]
+  endtry
+  if !g:etc_ok || line('$') < 3 || getline(1) !=# 'x' || getline('$') !=# 'x'
+    return [0, '', 0]
+  endif
+  return [1, join(getline(2, line('$') - 1), "\n"), col('.') - 1]
 endfunc
 
 " Direction {{{1

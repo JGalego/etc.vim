@@ -5,6 +5,7 @@
 #   make bench           how often is the first guess right?
 #   make lint            needs vint
 #   make demo            record demo/demo.webp; needs vhs, ffmpeg and Neovim
+#   make film            record demo/other-sky.webp .gif and .mp4; needs the same
 
 # Vim reads $VIM as well and would look for its files there.
 unexport VIM
@@ -30,6 +31,7 @@ bench-%:
 # One recording per scene, as frames: vhs would hold a whole film in memory.
 SCENES = init block stars sky
 FPS    = 20
+SIZE   = 1200:720
 LAYER  = -framerate $(FPS) -i build/$*/frame
 
 demo: $(SCENES:%=demo-%)
@@ -40,13 +42,32 @@ demo-sky: demo-stars
 demo-sky: FPS = 25
 
 demo-%:
-	@cd demo && mkdir -p build && rm -rf build/$* build/$*.log && vhs $*.tape >build/$*.out 2>&1; \
-	cat build/$*.log && grep -q '^ok' build/$*.log && \
+	@cd demo && mkdir -p build && rm -rf build/$* build/$*.log build/$*.why && vhs $*.tape >build/$*.out 2>&1; \
+	cat build/$*.log build/$*.why 2>/dev/null; grep -q '^ok' build/$*.log && \
 	ffmpeg -v error -y $(LAYER)-text-%05d.png $(LAYER)-cursor-%05d.png \
-	  -lavfi overlay=format=rgb,pad=1200:720:-1:-1:0x1a1b26 -c:v ffv1 -pix_fmt bgr0 build/$*.mkv
+	  -lavfi overlay=format=rgb,pad=$(SIZE):-1:-1:0x1a1b26 -c:v ffv1 -pix_fmt bgr0 build/$*.mkv
 
 demo-join:
 	@cd demo && printf "file '%s.mkv'\n" $(SCENES) >build/list && \
 	ffmpeg -v error -y -f concat -i build/list -c:v libwebp_anim -lossless 1 -loop 0 demo.webp
 
-.PHONY: test lint bench demo demo-join
+# The other film: the search behind the g. of the stars scene, drawn from what
+# that search wrote down.
+FILM = ask inside rise
+
+film: $(FILM:%=demo-%)
+	@$(MAKE) -s film-join
+
+demo-inside demo-rise: demo-ask
+demo-ask: SIZE = 1800:1080
+
+film-join:
+	@cd demo && nvim -l splice.lua && \
+	ffmpeg -v error -y -i build/film.mkv -c:v libwebp_anim -lossless 1 -loop 0 other-sky.webp && \
+	ffmpeg -v error -y -i build/film.mkv -lavfi 'split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle' -loop 0 other-sky.gif && \
+	nvim -l splice.lua hd && \
+	ffmpeg -v error -y -i build/film-hd.mkv -vf scale=out_color_matrix=bt709:out_range=tv,format=yuv420p \
+	  -c:v libx264 -preset slow -crf 16 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
+	  -movflags +faststart other-sky.mp4
+
+.PHONY: test lint bench demo demo-join film film-join
